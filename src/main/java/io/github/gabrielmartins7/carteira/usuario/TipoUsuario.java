@@ -6,7 +6,7 @@ public enum TipoUsuario {
 	/** Pessoa com CPF. Envia e recebe. */
 	COMUM,
 
-	/** Loja com CNPJ. Só recebe (a regra entra na transferência, na etapa 3). */
+	/** Loja com CNPJ. Só recebe. */
 	LOJISTA
 
 }

@@ -4,6 +4,7 @@ import java.net.URI;
 
 import io.github.gabrielmartins7.carteira.conta.ContaDetalhe;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
+import io.github.gabrielmartins7.carteira.conta.Deposito;
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
@@ -47,6 +48,12 @@ class UsuarioController {
 	@GetMapping("/{id}/conta")
 	ContaDetalhe conta(@PathVariable Long id) {
 		return contaService.buscarPorUsuario(id);
+	}
+
+	/** Devolve a conta com o saldo novo. */
+	@PostMapping("/{id}/depositos")
+	ContaDetalhe depositar(@PathVariable Long id, @Valid @RequestBody Deposito deposito) {
+		return contaService.depositar(id, deposito);
 	}
 
 }

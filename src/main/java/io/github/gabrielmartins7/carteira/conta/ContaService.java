@@ -26,9 +26,28 @@ public class ContaService {
 		contaRepository.save(new Conta(usuarioId));
 	}
 
+	/**
+	 * Põe dinheiro na conta. Num sistema real, isto viria de um Pix ou boleto confirmado.
+	 *
+	 * <p>Não há nenhum {@code save}: a conta foi lida dentro da transação, então o Hibernate está de olho nela
+	 * e envia o UPDATE sozinho no commit.
+	 *
+	 * <p>TEM UM DEFEITO, o mesmo da transferência. Veja {@code TransferenciaService}.
+	 */
+	@Transactional
+	public ContaDetalhe depositar(Long usuarioId, Deposito deposito) {
+		Conta conta = encontrar(usuarioId);
+		conta.creditar(deposito.valor());
+		return ContaDetalhe.de(conta);
+	}
+
 	@Transactional(readOnly = true)
 	public ContaDetalhe buscarPorUsuario(Long usuarioId) {
-		return contaRepository.findByUsuarioId(usuarioId).map(ContaDetalhe::de)
+		return ContaDetalhe.de(encontrar(usuarioId));
+	}
+
+	private Conta encontrar(Long usuarioId) {
+		return contaRepository.findByUsuarioId(usuarioId)
 				.orElseThrow(() -> new NaoEncontradoException("Nenhum usuário com o id " + usuarioId));
 	}
 

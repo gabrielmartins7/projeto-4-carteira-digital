@@ -63,6 +63,19 @@ class TratadorDeErros {
 		return problema(HttpStatus.CONFLICT, "Usuário já cadastrado", Map.of(erro.getCampo(), "já cadastrado"));
 	}
 
+	/**
+	 * 422 Unprocessable Content: entendemos o pedido, mas ele quebra uma regra.
+	 * <pre>
+	 * 400 = o pedido está mal escrito ("value": -5). Sempre estará errado.
+	 * 422 = está bem escrito, mas agora não pode ("saldo insuficiente"). Depois de um depósito, poderia.
+	 * </pre>
+	 */
+	@ExceptionHandler(RegraVioladaException.class)
+	ProblemDetail regraViolada(RegraVioladaException erro) {
+		return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Operação não permitida",
+				Map.of(erro.getCampo(), erro.getMessage()));
+	}
+
 	private static ProblemDetail problema(HttpStatus status, String detalhe, Map<String, String> erros) {
 		ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
 		problema.setProperty("erros", erros);

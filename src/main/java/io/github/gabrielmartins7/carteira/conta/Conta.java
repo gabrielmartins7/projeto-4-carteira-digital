@@ -2,6 +2,7 @@ package io.github.gabrielmartins7.carteira.conta;
 
 import java.math.BigDecimal;
 
+import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -37,6 +38,19 @@ public class Conta {
 	Conta(Long usuarioId) {
 		this.usuarioId = usuarioId;
 		this.saldo = BigDecimal.ZERO.setScale(2); // 0.00, igual ao que o banco devolve
+	}
+
+	/** Tira dinheiro. A regra mora aqui, junto do saldo: quem usa a conta não tem como esquecer de conferir. */
+	public void debitar(BigDecimal valor) {
+		if (saldo.compareTo(valor) < 0) {
+			throw new RegraVioladaException("value", "saldo insuficiente");
+		}
+		saldo = saldo.subtract(valor);
+	}
+
+	/** Põe dinheiro. */
+	public void creditar(BigDecimal valor) {
+		saldo = saldo.add(valor);
 	}
 
 	public Long getId() {
