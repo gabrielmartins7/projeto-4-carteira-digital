@@ -1,0 +1,72 @@
+package io.github.gabrielmartins7.carteira.erro;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+import tools.jackson.databind.DatabindException;
+
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Transforma exceções em respostas de erro, num lugar só. Formato Problem Details (RFC 9457):
+ * <pre>
+ * { "title": "Bad Request", "status": 400, "detail": "Dados inválidos",
+ *   "erros": { "documento": "CPF inválido", "senha": "use pelo menos 8 caracteres" } }
+ * </pre>
+ *
+ * <p>{@code @Order}: o Spring tem um tratador próprio para os erros dele. Este vem antes, senão as respostas
+ * de validação sairiam sem o mapa {@code erros}.
+ */
+@RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class TratadorDeErros {
+
+	/** O {@code @Valid} reprovou algum campo. */
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	ProblemDetail dadosInvalidos(MethodArgumentNotValidException erro) {
+		Map<String, String> erros = new TreeMap<>(); // ordem alfabética: resposta sempre igual
+		for (FieldError campo : erro.getBindingResult().getFieldErrors()) {
+			// Dois erros no mesmo campo: juntamos, em vez de mostrar um por vez.
+			erros.merge(campo.getField(), campo.getDefaultMessage(),
+					(a, b) -> a.compareTo(b) < 0 ? a + "; " + b : b + "; " + a);
+		}
+		return problema(HttpStatus.BAD_REQUEST, "Dados inválidos", erros);
+	}
+
+	/** O JSON não virou objeto: valor de tipo errado ({@code "tipo": "XYZ"}) ou JSON quebrado. */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ProblemDetail corpoIlegivel(HttpMessageNotReadableException erro) {
+		if (erro.getCause() instanceof DatabindException causa && !causa.getPath().isEmpty()
+				&& causa.getPath().getLast().getPropertyName() != null) {
+			return problema(HttpStatus.BAD_REQUEST, "Dados inválidos",
+					Map.of(causa.getPath().getLast().getPropertyName(), "valor inválido"));
+		}
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Corpo ausente ou JSON inválido");
+	}
+
+	@ExceptionHandler(NaoEncontradoException.class)
+	ProblemDetail naoEncontrado(NaoEncontradoException erro) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, erro.getMessage());
+	}
+
+	/** 409 Conflict, e não 400: os dados estão bem escritos, mas não combinam com o que já existe no servidor. */
+	@ExceptionHandler(JaCadastradoException.class)
+	ProblemDetail jaCadastrado(JaCadastradoException erro) {
+		return problema(HttpStatus.CONFLICT, "Usuário já cadastrado", Map.of(erro.getCampo(), "já cadastrado"));
+	}
+
+	private static ProblemDetail problema(HttpStatus status, String detalhe, Map<String, String> erros) {
+		ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
+		problema.setProperty("erros", erros);
+		return problema;
+	}
+
+}
