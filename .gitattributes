@@ -1,0 +1,7 @@
+# Final de linha. O Windows usa CRLF e o Linux usa LF. Sem esta regra, o mesmo
+# arquivo aparece "modificado" só por ter sido aberto em outro sistema.
+#   text=auto -> o Git descobre sozinho o que é texto e o que é binário
+#   eol=lf    -> texto fica sempre com LF, no repositório e no disco
+* text=auto eol=lf
+# Exceção: scripts .cmd do Windows precisam de CRLF para rodar direito.
+*.cmd text eol=crlf

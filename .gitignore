@@ -1,0 +1,14 @@
+# Resultado da compilação: qualquer um gera de novo com ./mvnw
+target/
+
+# Configuração dos editores. A do VS Code tem o caminho do JDK desta máquina.
+.vscode/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Senhas e variáveis locais nunca entram no repositório.
+.env
+.env.*

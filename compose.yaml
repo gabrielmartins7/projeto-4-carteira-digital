@@ -1,0 +1,33 @@
+# Containers que a API precisa no desenvolvimento.
+# Você não precisa rodar "docker compose up": o Spring Boot lê este arquivo
+# ao subir, inicia o PostgreSQL e o para quando você desliga com Ctrl+C.
+services:
+  postgres:
+    # Versão fixa. Evite "latest": ela muda sozinha.
+    image: postgres:18
+    environment:
+      # Na primeira subida, a imagem cria este banco e este usuário.
+      # Senha fictícia: só vale neste container da sua máquina.
+      POSTGRES_DB: carteira
+      POSTGRES_USER: carteira
+      POSTGRES_PASSWORD: carteira
+    ports:
+      # "porta da sua máquina:porta do container".
+      # A 5432 é a do encurtador (projeto 2); com a 5433, os dois podem ficar ligados.
+      # 127.0.0.1 = só a sua máquina acessa; sem isso, a rede toda veria o banco.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Os dados sobrevivem quando o container é recriado.
+      # Para começar do zero: docker compose down -v
+      - dados-postgres:/var/lib/postgresql
+    healthcheck:
+      # O Spring espera o banco ficar "healthy" antes de conectar.
+      # -h 127.0.0.1 força TCP: durante a preparação, o PostgreSQL só atende pelo
+      # socket, e sem isto o teste diria "pronto" cedo demais.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U carteira -d carteira"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  dados-postgres:
