@@ -7,8 +7,11 @@ import tools.jackson.databind.DatabindException;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -74,6 +77,20 @@ class TratadorDeErros {
 	ProblemDetail regraViolada(RegraVioladaException erro) {
 		return problema(HttpStatus.UNPROCESSABLE_CONTENT, "Operação não permitida",
 				Map.of(erro.getCampo(), erro.getMessage()));
+	}
+
+	/**
+	 * A conta ficou trancada por outra operação além do {@code lock_timeout} de 5 segundos, ou o banco desfez um
+	 * deadlock. A transação inteira foi desfeita, então nenhum saldo mudou.
+	 *
+	 * <p>503 Service Unavailable: a culpa não é do pedido, e repetir pode dar certo. O header
+	 * {@code Retry-After: 1} sugere esperar 1 segundo. Sem este tratador, sairia um 500 sem explicação.
+	 */
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	ResponseEntity<ProblemDetail> contaOcupada(PessimisticLockingFailureException erro) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "1")
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+						"Conta ocupada por outra operação. Nada foi alterado; tente de novo"));
 	}
 
 	private static ProblemDetail problema(HttpStatus status, String detalhe, Map<String, String> erros) {

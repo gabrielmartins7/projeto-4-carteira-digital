@@ -11,7 +11,24 @@ API de transferências entre usuários e lojistas, sem perder nem duplicar dinhe
 3. Repetir a mesma requisição não transfere duas vezes.
 4. Se o autorizador externo cair, o erro é claro e nada é alterado.
 
-> **Defeito conhecido:** a transferência atual é a versão ingênua e ainda não cumpre as garantias 1 e 2 com pedidos simultâneos. Em 3 medições, uma conta com R$ 100 pagou R$ 1.000, e uma loja que deveria ter R$ 200 ficou com cerca de R$ 30. A correção é o próximo passo.
+As garantias 1 e 2 já valem. As garantias 3 e 4 são os próximos passos.
+
+## Como o dinheiro não se perde
+
+Na primeira versão, dois pedidos liam o mesmo saldo e um gravava por cima do outro. Com 200 pedidos simultâneos, uma conta com R$ 100 pagou R$ 1.000. Comparei quatro correções, e todas acertaram:
+
+| Forma | 200 pagamentos à mesma loja | 200 pagamentos sem contas em comum |
+|---|---|---|
+| `UPDATE` atômico (`saldo = saldo - ?`) | 300 ms | 54 ms |
+| **`SELECT ... FOR UPDATE`** (a escolhida) | **368 ms** | **67 ms** |
+| Coluna de versão, com nova tentativa | 615 ms, 667 repetições | 65 ms |
+| `SERIALIZABLE`, com nova tentativa | 899 ms, 1.496 repetições | 151 ms, 63 repetições |
+
+Mediana de 7 rodadas, pool de 10 conexões, tudo na mesma máquina. Vale a comparação, não o número absoluto.
+
+Escolhi o `FOR UPDATE` porque a regra do saldo continua no Java, num lugar só, e não há repetição a tratar. O `UPDATE` atômico foi mais rápido, e seria a troca a fazer se uma conta muito disputada virasse gargalo.
+
+As contas são sempre trancadas em ordem de id, para não haver deadlock. Quem espera mais de 5 segundos recebe `503`, sem nada alterado.
 
 ## Como rodar
 
@@ -30,8 +47,8 @@ A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. 
 | `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
 | `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido; `404` |
 | `GET /usuarios/{id}/conta` | `200` com o saldo; `404` |
-| `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404` |
-| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito; `422` se uma regra não deixa |
+| `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404`; `503` |
+| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito; `422` se uma regra não deixa; `503` se a conta ficou ocupada |
 
 O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo e usuário que não existe.
 
@@ -49,8 +66,8 @@ No PowerShell, use `curl.exe`. Ainda não há login: não publique esta API.
 ./mvnw verify               # sobe um PostgreSQL descartável com Testcontainers
 ```
 
-Os testes com 200 transferências simultâneas estão desligados, porque falham com a versão ingênua. Para vê-los falhar:
+Incluem 200 transferências simultâneas, pagamentos cruzados e um deadlock provocado. A medição da tabela acima roda à parte:
 
 ```bash
-./mvnw test "-Dtest=TransferenciasSimultaneasTest" "-Dsimultaneas=true"
+./mvnw test "-Dtest=QuatroFormasTest#medir" "-Dmedir=true"
 ```

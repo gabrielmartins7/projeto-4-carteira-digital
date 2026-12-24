@@ -1,5 +1,7 @@
 package io.github.gabrielmartins7.carteira.conta;
 
+import java.util.List;
+
 import io.github.gabrielmartins7.carteira.erro.NaoEncontradoException;
 
 import org.springframework.stereotype.Service;
@@ -32,11 +34,13 @@ public class ContaService {
 	 * <p>Não há nenhum {@code save}: a conta foi lida dentro da transação, então o Hibernate está de olho nela
 	 * e envia o UPDATE sozinho no commit.
 	 *
-	 * <p>TEM UM DEFEITO, o mesmo da transferência. Veja {@code TransferenciaService}.
+	 * <p>Tranca a conta antes de ler, pelo mesmo motivo da transferência: dois depósitos juntos leriam o mesmo
+	 * saldo, e um apagaria o outro.
 	 */
 	@Transactional
 	public ContaDetalhe depositar(Long usuarioId, Deposito deposito) {
-		Conta conta = encontrar(usuarioId);
+		Conta conta = contaRepository.trancar(List.of(usuarioId)).stream().findFirst()
+				.orElseThrow(() -> naoEncontrado(usuarioId));
 		conta.creditar(deposito.valor());
 		return ContaDetalhe.de(conta);
 	}
@@ -47,8 +51,11 @@ public class ContaService {
 	}
 
 	private Conta encontrar(Long usuarioId) {
-		return contaRepository.findByUsuarioId(usuarioId)
-				.orElseThrow(() -> new NaoEncontradoException("Nenhum usuário com o id " + usuarioId));
+		return contaRepository.findByUsuarioId(usuarioId).orElseThrow(() -> naoEncontrado(usuarioId));
+	}
+
+	private static NaoEncontradoException naoEncontrado(Long usuarioId) {
+		return new NaoEncontradoException("Nenhum usuário com o id " + usuarioId);
 	}
 
 }

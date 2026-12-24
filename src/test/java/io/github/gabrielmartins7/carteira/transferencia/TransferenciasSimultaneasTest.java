@@ -1,32 +1,29 @@
 package io.github.gabrielmartins7.carteira.transferencia;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
+import io.github.gabrielmartins7.carteira.AoMesmoTempo;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
+import io.github.gabrielmartins7.carteira.conta.ContaService;
+import io.github.gabrielmartins7.carteira.conta.Deposito;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
- * 200 transferências AO MESMO TEMPO. Os testes estão certos; o código é que está errado, então eles FALHAM.
- *
- * <p>Por isso ficam desligados até a etapa 4, quando o código for corrigido e esta condição sair daqui.
- * Para vê-los falhar:
- * <pre>.\mvnw.cmd test "-Dtest=TransferenciasSimultaneasTest" "-Dsimultaneas=true"</pre>
+ * 200 operações AO MESMO TEMPO, no código de verdade. São os testes que a versão ingênua da etapa 3 reprovava:
+ * R$ 100 viravam R$ 1.000, e uma loja que devia ter R$ 200 ficava com uns R$ 30.
  */
-@EnabledIfSystemProperty(named = "simultaneas", matches = "true",
-		disabledReason = "a versão ingênua perde dinheiro; corrigida na etapa 4")
 @Import({TestcontainersConfiguration.class, ContasDeTeste.class})
 @SpringBootTest
 class TransferenciasSimultaneasTest {
@@ -35,6 +32,9 @@ class TransferenciasSimultaneasTest {
 
 	@Autowired
 	private TransferenciaService transferenciaService;
+
+	@Autowired
+	private ContaService contaService;
 
 	@Autowired
 	private ContasDeTeste contasDeTeste;
@@ -78,30 +78,48 @@ class TransferenciasSimultaneasTest {
 		});
 	}
 
-	/** Dispara todos os pedidos juntos, espera o último e devolve quantos foram aceitos. */
+	/**
+	 * Cenário: Ana e Beto pagam R$ 1 um ao outro, 100 vezes cada, tudo ao mesmo tempo.
+	 * Esperado: os 200 são aceitos, sem deadlock, e cada um termina com o que tinha.
+	 */
+	@Test
+	void pagamentosCruzadosNaoSeTravam() throws Exception {
+		long ana = contasDeTeste.comum("100");
+		long beto = contasDeTeste.comum("100");
+		List<PedidoDeTransferencia> pedidos = new ArrayList<>();
+		for (int i = 0; i < PEDIDOS / 2; i++) {
+			pedidos.add(new PedidoDeTransferencia(new BigDecimal("1"), ana, beto));
+			pedidos.add(new PedidoDeTransferencia(new BigDecimal("1"), beto, ana));
+		}
+
+		assertThat(aoMesmoTempo(pedidos)).isEqualTo(PEDIDOS);
+		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("100");
+		assertThat(contasDeTeste.saldo(beto)).isEqualByComparingTo("100");
+	}
+
+	/** Cenário: 200 depósitos de R$ 1 na mesma conta ao mesmo tempo. Esperado: saldo de R$ 200. */
+	@Test
+	void nenhumDepositoSePerde() throws Exception {
+		long ana = contasDeTeste.comum("0");
+		Callable<Boolean> deposito = () -> {
+			contaService.depositar(ana, new Deposito(new BigDecimal("1")));
+			return true;
+		};
+		AoMesmoTempo.contarAceitas(Collections.nCopies(PEDIDOS, deposito));
+		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("200");
+	}
+
+	/** Dispara todos os pedidos juntos e devolve quantos foram aceitos. */
 	private int aoMesmoTempo(List<PedidoDeTransferencia> pedidos) throws Exception {
-		List<Callable<Boolean>> tarefas = new ArrayList<>();
-		for (PedidoDeTransferencia pedido : pedidos) {
-			tarefas.add(() -> {
-				try {
-					transferenciaService.transferir(pedido);
-					return true;
-				}
-				catch (RegraVioladaException saldoInsuficiente) {
-					return false; // recusa normal. Qualquer outro erro derruba o teste.
-				}
-			});
-		}
-		int aceitas = 0;
-		// Threads virtuais: 200 delas custam quase nada. Só 10 por vez usam o banco, o tamanho do pool.
-		try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-			for (Future<Boolean> resposta : executor.invokeAll(tarefas)) {
-				if (resposta.get()) {
-					aceitas++;
-				}
+		return AoMesmoTempo.contarAceitas(pedidos.stream().<Callable<Boolean>>map(pedido -> () -> {
+			try {
+				transferenciaService.transferir(pedido);
+				return true;
 			}
-		}
-		return aceitas;
+			catch (RegraVioladaException saldoInsuficiente) {
+				return false; // recusa normal. Qualquer outro erro derruba o teste.
+			}
+		}).toList());
 	}
 
 }

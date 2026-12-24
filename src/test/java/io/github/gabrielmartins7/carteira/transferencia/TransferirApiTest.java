@@ -19,8 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Depósito e transferência, UM PEDIDO POR VEZ. Tudo aqui passa mesmo com o defeito da versão ingênua: é por
- * isso que um conjunto de testes todo verde não prova que o sistema aguenta pedidos simultâneos.
+ * Depósito e transferência, UM PEDIDO POR VEZ. Tudo aqui passava também na versão ingênua, com
+ * defeito: quem prova que o sistema aguenta pedidos simultâneos é o {@link TransferenciasSimultaneasTest}.
  */
 @Import({TestcontainersConfiguration.class, ContasDeTeste.class})
 @SpringBootTest
