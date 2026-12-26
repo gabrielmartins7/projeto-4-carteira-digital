@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Guarda o que a carteira tem a contar para outros sistemas. Aqui nada é enviado: enviar é a etapa seguinte. */
+/** Guarda o que a carteira tem a contar para outros sistemas. Aqui nada é enviado: quem envia é o PublicadorService. */
 @Service
 public class OutboxService {
 

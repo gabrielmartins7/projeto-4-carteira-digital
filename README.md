@@ -4,7 +4,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Spring Security, Flyway, Resilience4j, Testcontainers e k6.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Spring Security, Flyway, Resilience4j, Testcontainers e k6.
 
 ## O que a carteira precisa garantir
 
@@ -56,7 +56,15 @@ Limites conhecidos: a fila está na memória, e um desligamento à força perde 
 
 Gravar o dinheiro e avisar outro sistema são duas operações, e a API pode cair entre elas. Por isso, cada transferência grava um evento em `evento_de_saida` **na mesma transação** do dinheiro: ou ficam os dois, ou nenhum.
 
-Por enquanto os eventos só são guardados. O envio ao [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas), pelo RabbitMQ, está em construção.
+A cada segundo, o publicador lê os pendentes e envia ao RabbitMQ, de onde o [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas) os recebe.
+
+- **Só marca como enviado o que foi confirmado:** o RabbitMQ precisa responder que guardou a mensagem **e** que achou uma fila para ela.
+- **RabbitMQ fora não atrapalha:** a carteira continua pagando, e os eventos esperam no banco.
+- **Mais de uma cópia da API:** `FOR UPDATE SKIP LOCKED` faz cada uma pegar eventos diferentes.
+- **Pelo menos uma vez:** se a API cair entre a confirmação e o `COMMIT`, o evento é enviado de novo. Quem recebe deve ignorar o `eventoId` repetido.
+- **Limpeza:** enviados há mais de 7 dias são apagados, às 3h.
+
+Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garantida; e um lote inteiro (100) de eventos sem fila seguraria os seguintes.
 
 ## O login
 

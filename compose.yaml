@@ -40,6 +40,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carteira
       SPRING_DATASOURCE_USERNAME: carteira
       SPRING_DATASOURCE_PASSWORD: carteira
+      # O RabbitMQ é do compose do projeto 5. host.docker.internal = "a máquina onde o Docker está rodando".
+      # Se ele estiver desligado, a API funciona, e os eventos esperam no banco.
+      SPRING_RABBITMQ_HOST: ${SPRING_RABBITMQ_HOST:-host.docker.internal}
       # Repassa a variável da sua máquina; ":-" = vazio se ela não existir, e a API sorteia um segredo.
       CARTEIRA_TOKEN_SEGREDO: ${CARTEIRA_TOKEN_SEGREDO:-}
     ports:
