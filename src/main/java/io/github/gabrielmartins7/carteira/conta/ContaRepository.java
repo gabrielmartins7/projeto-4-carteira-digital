@@ -33,7 +33,7 @@ public interface ContaRepository extends JpaRepository<ContaDomain, Long> {
 	 * <p><b>Cuidado:</b> não leia a mesma conta sem trava antes, na mesma transação. O Hibernate guarda na
 	 * memória o objeto da primeira leitura e devolveria aquele, com o saldo velho.
 	 */
-	@Lock(LockModeType.NONE)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT c FROM ContaDomain c WHERE c.usuarioId IN :usuarios ORDER BY c.usuarioId")
 	List<ContaDomain> trancar(Collection<Long> usuarios);
 
