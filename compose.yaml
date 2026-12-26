@@ -28,6 +28,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-
+  # A própria API em container. Só sobe quando você pede:
+  #   docker compose --profile completo up --build
+  # Sem o "profiles", o spring-boot:run também a ligaria, e as duas brigariam pela porta 8080.
+  api:
+    profiles: [completo]
+    build: .
+    environment:
+      # Entre containers, o endereço é o NOME do serviço, e a porta é a de dentro: 5432, e não 5433.
+      # "localhost" aqui seria o próprio container da API.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carteira
+      SPRING_DATASOURCE_USERNAME: carteira
+      SPRING_DATASOURCE_PASSWORD: carteira
+      # Repassa a variável da sua máquina; ":-" = vazio se ela não existir, e a API sorteia um segredo.
+      CARTEIRA_TOKEN_SEGREDO: ${CARTEIRA_TOKEN_SEGREDO:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy # espera o banco aceitar conexões, e não só o container existir
 volumes:
   dados-postgres:

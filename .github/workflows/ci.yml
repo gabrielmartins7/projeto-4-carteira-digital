@@ -1,0 +1,125 @@
+# Esteira (CI) da carteira. Cada job roda numa máquina Linux nova, apagada no final.
+#
+#               ┌──> carga     a prova do dinheiro, com k6
+#   testes ─────┤
+#               └──> imagem    constrói a imagem Docker e confere se ela funciona
+name: CI
+
+# QUANDO roda: em todo PR para a main e quando algo entra na main (o merge).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Dois pushes seguidos no mesmo PR: cancela a execução antiga e fica só com a nova.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Menor privilégio: a esteira só precisa LER o código.
+permissions:
+  contents: read
+
+jobs:
+  # ------------------------------------------------------------ JOB 1: testes
+  testes:
+    name: testes
+    runs-on: ubuntu-latest # já vem com Docker, que o Testcontainers usa para subir o PostgreSQL
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven # guarda as bibliotecas; só baixa de novo se o pom.xml mudar
+
+      - name: Compilar e testar
+        run: ./mvnw -B verify
+
+      - name: Guardar os relatórios
+        if: failure() # só roda se um passo anterior falhou
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorios-testes
+          path: target/surefire-reports/
+          retention-days: 7
+
+  # ------------------------------------------------------------- JOB 2: carga
+  # Leve: 50 pagamentos por segundo. A máquina da esteira é compartilhada e varia muito, então não serve
+  # para medir velocidade. Serve para o que não varia: a diferença no dinheiro tem que ser R$ 0,00.
+  carga:
+    name: carga
+    needs: testes # só gasta tempo aqui se os testes passarem
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Instalar o k6
+        uses: grafana/setup-k6-action@v1
+
+      # A CargaApplication já traz o banco descartável e o autorizador falso: a esteira não precisa declarar
+      # nenhum banco, e nada de carga vai para o serviço público do desafio.
+      # nohup ... & = roda em segundo plano, e o passo termina. A saída vai para o api.log.
+      - name: Subir a API de carga
+        run: >
+          nohup ./mvnw -B spring-boot:test-run
+          -Dspring-boot.run.main-class=io.github.gabrielmartins7.carteira.CargaApplication
+          > api.log 2>&1 &
+
+      # Tenta por até 3 minutos: ela ainda vai compilar e baixar o PostgreSQL.
+      - name: Esperar a API
+        run: curl --retry 90 --retry-delay 2 --retry-connrefused -fsS http://localhost:8080/actuator/health
+
+      # Se o dinheiro não fechar, o k6 termina com erro, e o job fica vermelho.
+      - name: Provar que o dinheiro fecha
+        run: k6 run -e TAXA=50 -e DURACAO=20s carga/transferir.js
+
+      - name: Guardar o log da API
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-da-api
+          path: api.log
+          retention-days: 7
+
+  # ------------------------------------------------------------ JOB 3: imagem
+  imagem:
+    name: imagem
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      # Construir não basta: uma imagem pode ser criada e morrer ao ligar. Aqui ela sobe junto com o banco.
+      # -d = em segundo plano.
+      - name: Construir e subir a imagem
+        run: docker compose --profile completo up --build -d
+
+      - name: Esperar a API
+        run: curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS http://localhost:8080/actuator/health
+
+      # -f faz o curl falhar se a resposta for de erro. Prova que a API e o banco conversam dentro do Docker.
+      - name: Cadastrar e entrar
+        run: |
+          curl -fsS -H "Content-Type: application/json" --data @exemplos/usuario-comum.json http://localhost:8080/usuarios
+          curl -fsS -o /dev/null -H "Content-Type: application/json" --data @exemplos/login.json http://localhost:8080/login
+
+      - name: Mostrar o log da API
+        if: failure()
+        run: docker compose --profile completo logs api

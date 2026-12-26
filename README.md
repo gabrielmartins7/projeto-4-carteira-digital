@@ -1,6 +1,8 @@
 # Carteira digital
 
-API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, em construção, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
+[![CI](https://github.com/gabrielmartins7/projeto-4-carteira-digital/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielmartins7/projeto-4-carteira-digital/actions/workflows/ci.yml)
+
+API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
 **Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Spring Security, Flyway, Resilience4j, Testcontainers e k6.
 
@@ -80,6 +82,14 @@ Precisa do **JDK 25** no `JAVA_HOME` e do **Docker** ligado.
 ```
 
 A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. Confira em http://localhost:8080/actuator/health.
+
+Ou tudo em containers, só com o Docker:
+
+```bash
+docker compose --profile completo up --build
+```
+
+A cada PR, a esteira roda os testes, a prova do dinheiro com k6 e confere a imagem Docker.
 
 ## API
 

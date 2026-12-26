@@ -1,0 +1,11 @@
+# O que NÃO é enviado ao Docker. Deixa o build mais rápido e evita levar arquivo local para a imagem.
+target/
+.git/
+.github/
+.vscode/
+.idea/
+.env
+carga/
+exemplos/
+src/test/
+*.md
