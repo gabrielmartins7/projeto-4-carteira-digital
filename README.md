@@ -2,7 +2,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, em construção, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Spring Security, Flyway, Resilience4j e Testcontainers.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Spring Security, Flyway, Resilience4j, Testcontainers e k6.
 
 ## O que a carteira precisa garantir
 
@@ -31,6 +31,10 @@ Escolhi o `FOR UPDATE` porque a regra do saldo continua no Java, num lugar só, 
 
 As contas são sempre trancadas em ordem de id, para não haver deadlock. Quem espera mais de 5 segundos recebe `503`, sem nada alterado.
 
+## A prova com carga
+
+A 200 pagamentos por segundo, com cliques duplos, tentativas de roubo e o banco derrubando as conexões no meio, a soma do dinheiro fecha no centavo. Na rodada normal, 95% dos pagamentos respondem em até 70 ms. Sem a trava, o mesmo teste reprova: sumiram R$ 297,17 em 25 segundos. Números, limites e como repetir em [carga/RESULTADOS.md](carga/RESULTADOS.md).
+
 ## O autorizador externo
 
 Antes de mover dinheiro, a API pergunta ao [autorizador do desafio](https://util.devi.tools/api/v2/authorize), que sorteia a resposta: receber `422` com "transferência não autorizada" de vez em quando é esperado.
@@ -44,7 +48,7 @@ Depois do `COMMIT`, a API avisa quem recebeu pelo [serviço do desafio](https://
 - **Novas tentativas:** até 4, com espera crescente, para a falha passageira.
 - **Disjuntor** (*circuit breaker*, com Resilience4j): após 10 falhas seguidas, para de chamar por 10 segundos. O estado aparece em `/actuator/health`.
 
-Limite conhecido: a fila está na memória, e um desligamento à força perde os avisos que estavam nela.
+Limites conhecidos: a fila está na memória, e um desligamento à força perde os avisos que estavam nela. Com centenas de pagamentos por segundo ela enche, e os avisos novos são descartados.
 
 ## O login
 
