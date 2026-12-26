@@ -16,8 +16,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * autorizador é diferente: sem o "sim" dele, nada acontece. Pergunte sempre: "sem isto, a operação vale?".
  *
  * <p><b>Limite conhecido:</b> a fila de avisos está na memória. Se a API for desligada à força, os que estavam
- * nela se perdem. O jeito de não perder nenhum é gravar o aviso no banco, junto com a transferência (padrão
- * "outbox"), assunto do projeto 5.
+ * nela se perdem. Por isso cada transferência também grava um evento no banco (veja o OutboxService). Quando o
+ * serviço de notificações, do projeto 5, passar a ler esses eventos, esta classe sai.
  */
 @Component
 class AvisoDeRecebimentoListener {
