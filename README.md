@@ -2,7 +2,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, em construção, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Flyway e Testcontainers.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Flyway, Resilience4j e Testcontainers.
 
 ## O que a carteira precisa garantir
 
@@ -35,6 +35,15 @@ As contas são sempre trancadas em ordem de id, para não haver deadlock. Quem e
 Antes de mover dinheiro, a API pergunta ao [autorizador do desafio](https://util.devi.tools/api/v2/authorize), que sorteia a resposta: receber `422` com "transferência não autorizada" de vez em quando é esperado.
 
 A pergunta é feita fora da transação, sem conta trancada nem conexão ocupada, e com limite de tempo (1 s para conectar e 2 s para responder). Se ele demora, cai ou responde algo estranho, a API devolve `503` e não transfere. Os testes usam um autorizador falso, local.
+
+## O aviso a quem recebeu
+
+Depois do `COMMIT`, a API avisa quem recebeu pelo [serviço do desafio](https://util.devi.tools/api/v1/notify), que falha de propósito em boa parte das chamadas. O aviso roda em segundo plano: quem paga não espera por ele, e um aviso perdido não desfaz a transferência.
+
+- **Novas tentativas:** até 4, com espera crescente, para a falha passageira.
+- **Disjuntor** (*circuit breaker*, com Resilience4j): após 10 falhas seguidas, para de chamar por 10 segundos. O estado aparece em `/actuator/health`.
+
+Limite conhecido: a fila está na memória, e um desligamento à força perde os avisos que estavam nela.
 
 ## O extrato
 

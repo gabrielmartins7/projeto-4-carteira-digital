@@ -14,6 +14,7 @@ import io.github.gabrielmartins7.carteira.usuario.TipoUsuario;
 import io.github.gabrielmartins7.carteira.usuario.Usuario;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,17 +35,21 @@ public class TransferenciaService {
 
 	private final TransactionTemplate transactionTemplate;
 
+	private final ApplicationEventPublisher applicationEventPublisher;
+
 	private final Clock clock;
 
 	TransferenciaService(UsuarioRepository usuarioRepository, ContaRepository contaRepository,
 			ContaService contaService, TransferenciaRepository transferenciaRepository,
-			AutorizadorClient autorizadorClient, TransactionTemplate transactionTemplate, Clock clock) {
+			AutorizadorClient autorizadorClient, TransactionTemplate transactionTemplate,
+			ApplicationEventPublisher applicationEventPublisher, Clock clock) {
 		this.usuarioRepository = usuarioRepository;
 		this.contaRepository = contaRepository;
 		this.contaService = contaService;
 		this.transferenciaRepository = transferenciaRepository;
 		this.autorizadorClient = autorizadorClient;
 		this.transactionTemplate = transactionTemplate;
+		this.applicationEventPublisher = applicationEventPublisher;
 		this.clock = clock;
 	}
 
@@ -141,6 +146,8 @@ public class TransferenciaService {
 		// Se faltar saldo, a exceção causa ROLLBACK, e esta linha some junto.
 		Transferencia transferencia = transferenciaRepository.save(new Transferencia(pedido, chave, clock.instant()));
 		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
+		// Anuncia. Quem escuta (AvisoDeRecebimento) só é chamado depois do COMMIT, e em outra thread.
+		applicationEventPublisher.publishEvent(new TransferenciaFeita(transferencia.getId()));
 		return new ResultadoDaTransferencia(Comprovante.de(transferencia), false);
 	}
 

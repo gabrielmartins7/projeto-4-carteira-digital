@@ -69,7 +69,7 @@ class AutorizadorTest {
 
 	@AfterEach
 	void voltarAoNormal() {
-		autorizadorFalso.autorizarTudo();
+		autorizadorFalso.voltarAoNormal();
 	}
 
 	@Test
@@ -137,7 +137,7 @@ class AutorizadorTest {
 		assertThatThrownBy(() -> transactionTemplate.execute(
 				transacao -> transferenciaService.transferir(pedido, UUID.randomUUID())))
 				.hasMessageContaining("dentro de uma transação");
-		assertThat(autorizadorFalso.perguntas).hasValue(0);
+		assertThat(autorizadorFalso.chamadas).hasValue(0);
 	}
 
 	/** Cenário: pagamento já feito, e o autorizador cai. A repetição recebe o comprovante, sem nova pergunta. */
@@ -146,7 +146,7 @@ class AutorizadorTest {
 		transferir().andExpect(status().isCreated());
 		autorizadorFalso.sempre(500, "");
 		transferir().andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replayed", "true"));
-		assertThat(autorizadorFalso.perguntas).hasValue(1);
+		assertThat(autorizadorFalso.chamadas).hasValue(1);
 	}
 
 	/** Cenário: falhou porque ele estava fora; depois volta. Esperado: a mesma chave funciona. */
@@ -154,7 +154,7 @@ class AutorizadorTest {
 	void depoisQueEleVoltaAMesmaChaveFunciona() throws Exception {
 		autorizadorFalso.sempre(500, "");
 		esperar503();
-		autorizadorFalso.autorizarTudo();
+		autorizadorFalso.voltarAoNormal();
 		transferir().andExpect(status().isCreated()).andExpect(header().doesNotExist("Idempotent-Replayed"));
 		assertThat(contasDeTeste.saldo(beto)).isEqualByComparingTo("10");
 	}
@@ -164,7 +164,7 @@ class AutorizadorTest {
 	void pedidoErradoNaoPergunta() throws Exception {
 		beto = ana;
 		transferir().andExpect(status().isUnprocessableContent());
-		assertThat(autorizadorFalso.perguntas).hasValue(0);
+		assertThat(autorizadorFalso.chamadas).hasValue(0);
 	}
 
 	private void esperar503() throws Exception {

@@ -37,6 +37,19 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- Novas tentativas (@Retry) e disjuntor (@CircuitBreaker). O "spring-boot4" no nome importa: a versão
+		     para o Spring Boot 3 não funciona aqui. -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-spring-boot4</artifactId>
+			<version>2.4.0</version>
+		</dependency>
+		<!-- As anotações do Resilience4j só funcionam com isto: é o que deixa o Spring rodar código em volta de um
+		     método. Sem ele, @Retry seria ignorado em silêncio. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-aspectj</artifactId>
+		</dependency>
 		<!-- Só o hash de senhas. O spring-boot-starter-security inteiro já trancaria todos os endpoints
 		     com login; ele entra na etapa 9. -->
 		<dependency>
