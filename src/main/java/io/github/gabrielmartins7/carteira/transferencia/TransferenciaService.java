@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.gabrielmartins7.carteira.autorizador.AutorizadorClient;
 import io.github.gabrielmartins7.carteira.conta.Conta;
 import io.github.gabrielmartins7.carteira.conta.ContaRepository;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
@@ -14,7 +15,9 @@ import io.github.gabrielmartins7.carteira.usuario.Usuario;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.Assert;
 
 @Service
 public class TransferenciaService {
@@ -27,19 +30,78 @@ public class TransferenciaService {
 
 	private final TransferenciaRepository transferenciaRepository;
 
+	private final AutorizadorClient autorizadorClient;
+
+	private final TransactionTemplate transactionTemplate;
+
 	private final Clock clock;
 
 	TransferenciaService(UsuarioRepository usuarioRepository, ContaRepository contaRepository,
-			ContaService contaService, TransferenciaRepository transferenciaRepository, Clock clock) {
+			ContaService contaService, TransferenciaRepository transferenciaRepository,
+			AutorizadorClient autorizadorClient, TransactionTemplate transactionTemplate, Clock clock) {
 		this.usuarioRepository = usuarioRepository;
 		this.contaRepository = contaRepository;
 		this.contaService = contaService;
 		this.transferenciaRepository = transferenciaRepository;
+		this.autorizadorClient = autorizadorClient;
+		this.transactionTemplate = transactionTemplate;
 		this.clock = clock;
 	}
 
 	/**
-	 * Transfere dinheiro entre dois usuários: tranca as duas contas, confere o saldo e grava tudo ou nada.
+	 * Transfere dinheiro entre dois usuários, em três tempos:
+	 * <pre>
+	 * 1. confere o pedido         rápido, só leituras
+	 * 2. pergunta ao autorizador  LENTO, até 3 segundos, sem conexão com o banco e sem conta trancada
+	 * 3. move o dinheiro          rápido, numa transação
+	 * </pre>
+	 * Se a pergunta ficasse dentro da transação, a conta passaria esses segundos trancada, e uma das 10 conexões,
+	 * ocupada. Com o autorizador lento, dez pagamentos parariam a API inteira.
+	 *
+	 * <p><b>Não ponha {@code @Transactional} aqui</b>, nem com {@code NEVER} ("sem transação"). Mesmo sem abrir
+	 * transação, a anotação faz o Hibernate guardar a conexão da primeira leitura até o fim do método. Com 200
+	 * pedidos juntos, cada um segurava uma conexão e esperava por outra para mover o dinheiro: tudo parou.
+	 */
+	public ResultadoDaTransferencia transferir(PedidoDeTransferencia pedido, UUID chave) {
+		// Se quem chama abriu uma transação, o problema voltaria sem ninguém perceber. Melhor falhar na hora.
+		Assert.state(!TransactionSynchronizationManager.isActualTransactionActive(),
+				"transferir() não pode ser chamado dentro de uma transação");
+		conferirPessoas(pedido);
+		// Repetição de um pagamento já feito: devolve o comprovante, mesmo que o autorizador esteja fora.
+		Optional<ResultadoDaTransferencia> repetida = procurarRepetida(pedido, chave);
+		if (repetida.isPresent()) {
+			return repetida.get();
+		}
+		autorizadorClient.autorizar();
+		// TransactionTemplate, e não @Transactional em mover(): chamado daqui de dentro, o método não passa pelo
+		// Spring, e a anotação seria ignorada em silêncio.
+		return transactionTemplate.execute(transacao -> mover(pedido, chave));
+	}
+
+	private void conferirPessoas(PedidoDeTransferencia pedido) {
+		if (pedido.payer().equals(pedido.payee())) {
+			throw new RegraVioladaException("payee", "não é possível transferir para si mesmo");
+		}
+		Usuario pagador = usuarioRepository.findById(pedido.payer())
+				.orElseThrow(() -> new RegraVioladaException("payer", "usuário não existe"));
+		if (pagador.getTipo() == TipoUsuario.LOJISTA) {
+			throw new RegraVioladaException("payer", "lojista só recebe transferências");
+		}
+	}
+
+	/** Vazio se a chave é nova para este pagador. */
+	private Optional<ResultadoDaTransferencia> procurarRepetida(PedidoDeTransferencia pedido, UUID chave) {
+		return transferenciaRepository.findByPagadorIdAndChaveIdempotencia(pedido.payer(), chave).map(anterior -> {
+			if (!anterior.corresponde(pedido)) {
+				// Devolver o comprovante antigo esconderia o defeito de quem chama: ele acharia que pagou o novo.
+				throw new RegraVioladaException("Idempotency-Key", "chave já usada em outra transferência");
+			}
+			return new ResultadoDaTransferencia(Comprovante.de(anterior), true);
+		});
+	}
+
+	/**
+	 * Tranca as duas contas, confere o saldo e grava tudo ou nada.
 	 *
 	 * <p>Exemplo: Ana tem R$ 100 e paga R$ 100 a Beto e a Caio no mesmo instante.
 	 * <pre>
@@ -61,31 +123,15 @@ public class TransferenciaService {
 	 *
 	 * <p>As outras formas de resolver e a medição de cada uma estão em {@code QuatroFormas}, nos testes.
 	 */
-	@Transactional
-	public ResultadoDaTransferencia transferir(PedidoDeTransferencia pedido, UUID chave) {
-		if (pedido.payer().equals(pedido.payee())) {
-			throw new RegraVioladaException("payee", "não é possível transferir para si mesmo");
-		}
-		Usuario pagador = usuarioRepository.findById(pedido.payer())
-				.orElseThrow(() -> new RegraVioladaException("payer", "usuário não existe"));
-		if (pagador.getTipo() == TipoUsuario.LOJISTA) {
-			throw new RegraVioladaException("payer", "lojista só recebe transferências");
-		}
-
+	private ResultadoDaTransferencia mover(PedidoDeTransferencia pedido, UUID chave) {
 		// A partir daqui, ninguém mais altera estas duas contas até o nosso COMMIT.
 		List<Conta> contas = contaRepository.trancar(List.of(pedido.payer(), pedido.payee()));
 
-		// Procura a chave DEPOIS de trancar. Com duas cópias do pedido juntas, a segunda espera na linha de cima
-		// e, quando chega aqui, já enxerga a transferência da primeira. Se procurasse antes, as duas leriam
-		// "chave nova" e tentariam pagar.
-		Optional<Transferencia> anterior = transferenciaRepository
-				.findByPagadorIdAndChaveIdempotencia(pedido.payer(), chave);
-		if (anterior.isPresent()) {
-			if (!anterior.get().corresponde(pedido)) {
-				// Devolver o comprovante antigo esconderia o defeito de quem chama: ele acharia que pagou o novo.
-				throw new RegraVioladaException("Idempotency-Key", "chave já usada em outra transferência");
-			}
-			return new ResultadoDaTransferencia(Comprovante.de(anterior.get()), true);
+		// Procura a chave DE NOVO, agora com a conta trancada. Com duas cópias do pedido juntas, as duas passaram
+		// pela primeira busca com "chave nova". A segunda espera na linha de cima e, aqui, já enxerga a primeira.
+		Optional<ResultadoDaTransferencia> repetida = procurarRepetida(pedido, chave);
+		if (repetida.isPresent()) {
+			return repetida.get();
 		}
 
 		Conta origem = conta(contas, pedido.payer(), "payer");

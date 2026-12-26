@@ -11,7 +11,7 @@ API de transferências entre usuários e lojistas, sem perder nem duplicar dinhe
 3. Repetir a mesma requisição não transfere duas vezes.
 4. Se o autorizador externo cair, o erro é claro e nada é alterado.
 
-As garantias 1, 2 e 3 já valem. A garantia 4 é o próximo passo.
+As quatro já valem, com testes para cada uma.
 
 ## Como o dinheiro não se perde
 
@@ -29,6 +29,12 @@ Mediana de 7 rodadas, pool de 10 conexões, tudo na mesma máquina. Vale a compa
 Escolhi o `FOR UPDATE` porque a regra do saldo continua no Java, num lugar só, e não há repetição a tratar. O `UPDATE` atômico foi mais rápido, e seria a troca a fazer se uma conta muito disputada virasse gargalo.
 
 As contas são sempre trancadas em ordem de id, para não haver deadlock. Quem espera mais de 5 segundos recebe `503`, sem nada alterado.
+
+## O autorizador externo
+
+Antes de mover dinheiro, a API pergunta ao [autorizador do desafio](https://util.devi.tools/api/v2/authorize), que sorteia a resposta: receber `422` com "transferência não autorizada" de vez em quando é esperado.
+
+A pergunta é feita fora da transação, sem conta trancada nem conexão ocupada, e com limite de tempo (1 s para conectar e 2 s para responder). Se ele demora, cai ou responde algo estranho, a API devolve `503` e não transfere. Os testes usam um autorizador falso, local.
 
 ## O extrato
 
@@ -59,7 +65,7 @@ A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. 
 | `GET /usuarios/{id}/conta` | `200` com o saldo; `404` |
 | `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400`; `404` |
 | `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404`; `503` |
-| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra não deixa; `503` se a conta ficou ocupada |
+| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra ou o autorizador não deixa; `503` se a conta ficou ocupada ou o autorizador não respondeu |
 
 O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo, usuário que não existe e chave reaproveitada em outro pagamento.
 

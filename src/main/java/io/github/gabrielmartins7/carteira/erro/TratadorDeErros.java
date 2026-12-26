@@ -3,6 +3,7 @@ package io.github.gabrielmartins7.carteira.erro;
 import java.util.Map;
 import java.util.TreeMap;
 
+import io.github.gabrielmartins7.carteira.autorizador.AutorizadorForaException;
 import tools.jackson.databind.DatabindException;
 
 import org.springframework.core.Ordered;
@@ -98,6 +99,14 @@ class TratadorDeErros {
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "1")
 				.body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
 						"Conta ocupada por outra operação. Nada foi alterado; tente de novo"));
+	}
+
+	/** O autorizador externo não deu uma resposta que se entenda. Sem o "sim" dele, nenhum dinheiro se move. */
+	@ExceptionHandler(AutorizadorForaException.class)
+	ResponseEntity<ProblemDetail> autorizadorFora(AutorizadorForaException erro) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "5")
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+						"Não foi possível autorizar a transferência agora. Nada foi alterado; tente de novo"));
 	}
 
 	private static ProblemDetail problema(HttpStatus status, String detalhe, Map<String, String> erros) {
