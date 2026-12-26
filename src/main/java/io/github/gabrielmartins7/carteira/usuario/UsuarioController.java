@@ -5,7 +5,10 @@ import java.net.URI;
 import io.github.gabrielmartins7.carteira.conta.ContaDetalhe;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
 import io.github.gabrielmartins7.carteira.conta.Deposito;
+import io.github.gabrielmartins7.carteira.conta.Extrato;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -54,6 +58,18 @@ class UsuarioController {
 	@PostMapping("/{id}/depositos")
 	ContaDetalhe depositar(@PathVariable Long id, @Valid @RequestBody Deposito deposito) {
 		return contaService.depositar(id, deposito);
+	}
+
+	/**
+	 * O extrato, do mais novo para o mais velho. Exemplo: {@code /usuarios/1/extrato?tamanho=2}. Para continuar,
+	 * repita com o {@code proximo} da resposta: {@code ?tamanho=2&antesDe=57}.
+	 *
+	 * <p>O limite de 100 impede que um pedido só carregue milhões de linhas.
+	 */
+	@GetMapping("/{id}/extrato")
+	Extrato extrato(@PathVariable Long id, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long antesDe,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
+		return contaService.extrato(id, antesDe, tamanho);
 	}
 
 }

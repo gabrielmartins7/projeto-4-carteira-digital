@@ -40,8 +40,13 @@ public class Conta {
 		this.saldo = BigDecimal.ZERO.setScale(2); // 0.00, igual ao que o banco devolve
 	}
 
-	/** Tira dinheiro. A regra mora aqui, junto do saldo: quem usa a conta não tem como esquecer de conferir. */
-	public void debitar(BigDecimal valor) {
+	/**
+	 * Tira dinheiro. A regra mora aqui, junto do saldo: quem usa a conta não tem como esquecer de conferir.
+	 *
+	 * <p>Sem {@code public}, só este pacote chama. De fora, o único caminho é o {@link ContaService}, que também
+	 * escreve o extrato: assim ninguém muda um saldo sem deixar rastro.
+	 */
+	void debitar(BigDecimal valor) {
 		if (saldo.compareTo(valor) < 0) {
 			throw new RegraVioladaException("value", "saldo insuficiente");
 		}
@@ -49,7 +54,7 @@ public class Conta {
 	}
 
 	/** Põe dinheiro. */
-	public void creditar(BigDecimal valor) {
+	void creditar(BigDecimal valor) {
 		saldo = saldo.add(valor);
 	}
 

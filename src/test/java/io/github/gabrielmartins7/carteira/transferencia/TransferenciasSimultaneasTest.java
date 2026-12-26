@@ -56,6 +56,7 @@ class TransferenciasSimultaneasTest {
 			confere.assertThat(aceitas).as("transferências aceitas").isEqualTo(1);
 			confere.assertThat(recebido).as("total recebido pelas pessoas").isEqualByComparingTo("100");
 			confere.assertThat(contasDeTeste.saldo(ana)).as("saldo da Ana").isEqualByComparingTo("0");
+			confere.assertThat(contasDeTeste.divergencias(ana)).as("extrato da Ana").isEmpty();
 		});
 	}
 
@@ -75,6 +76,7 @@ class TransferenciasSimultaneasTest {
 			confere.assertThat(aceitas).as("transferências aceitas").isEqualTo(PEDIDOS);
 			confere.assertThat(contasDeTeste.recebidas(loja)).as("transferências registradas").isEqualTo(PEDIDOS);
 			confere.assertThat(contasDeTeste.saldo(loja)).as("saldo da loja").isEqualByComparingTo("200");
+			confere.assertThat(contasDeTeste.divergencias(loja)).as("extrato da loja").isEmpty();
 		});
 	}
 
@@ -95,6 +97,7 @@ class TransferenciasSimultaneasTest {
 		assertThat(aoMesmoTempo(pedidos)).isEqualTo(PEDIDOS);
 		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("100");
 		assertThat(contasDeTeste.saldo(beto)).isEqualByComparingTo("100");
+		assertThat(contasDeTeste.divergencias(ana, beto)).isEmpty();
 	}
 
 	/** Cenário: 200 depósitos de R$ 1 na mesma conta ao mesmo tempo. Esperado: saldo de R$ 200. */
@@ -107,6 +110,7 @@ class TransferenciasSimultaneasTest {
 		};
 		AoMesmoTempo.contarAceitas(Collections.nCopies(PEDIDOS, deposito));
 		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("200");
+		assertThat(contasDeTeste.divergencias(ana)).isEmpty();
 	}
 
 	/** Dispara todos os pedidos juntos e devolve quantos foram aceitos. */

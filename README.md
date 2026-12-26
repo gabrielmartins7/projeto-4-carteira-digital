@@ -30,6 +30,16 @@ Escolhi o `FOR UPDATE` porque a regra do saldo continua no Java, num lugar só, 
 
 As contas são sempre trancadas em ordem de id, para não haver deadlock. Quem espera mais de 5 segundos recebe `503`, sem nada alterado.
 
+## O extrato
+
+Cada mudança de saldo grava uma linha em `lancamento`. Uma transferência grava duas, `-30.00` e `+30.00`, que somam zero (partidas dobradas). O banco recusa `UPDATE` e `DELETE` nessas linhas: um erro se corrige com outra transferência, e as duas ficam no histórico.
+
+O [exemplos/conferencia.sql](exemplos/conferencia.sql) lista as contas em que o saldo não bate com o extrato. O certo é voltar vazio, e os testes simultâneos exigem isso.
+
+```bash
+docker compose cp exemplos/conferencia.sql postgres:/tmp/ && docker compose exec postgres psql -U carteira -f /tmp/conferencia.sql
+```
+
 ## Como rodar
 
 Precisa do **JDK 25** no `JAVA_HOME` e do **Docker** ligado.
@@ -47,6 +57,7 @@ A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. 
 | `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
 | `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido; `404` |
 | `GET /usuarios/{id}/conta` | `200` com o saldo; `404` |
+| `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400`; `404` |
 | `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404`; `503` |
 | `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito; `422` se uma regra não deixa; `503` se a conta ficou ocupada |
 

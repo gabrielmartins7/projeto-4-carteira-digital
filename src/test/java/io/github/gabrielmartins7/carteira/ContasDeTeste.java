@@ -1,7 +1,12 @@
 package io.github.gabrielmartins7.carteira;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.LongStream;
 
@@ -46,6 +51,21 @@ public class ContasDeTeste {
 				usuarioId);
 	}
 
+	/**
+	 * Roda o {@code exemplos/conferencia.sql}, o mesmo que você roda na mão, só para estes usuários.
+	 * Lista vazia = saldo e extrato batem.
+	 */
+	public List<Map<String, Object>> divergencias(Long... usuarios) {
+		try {
+			String conferencia = Files.readString(Path.of("exemplos/conferencia.sql")).strip().replaceFirst(";$", "");
+			return jdbcTemplate.queryForList("SELECT * FROM (" + conferencia + "\n) d WHERE usuario_id = ANY (?)",
+					(Object) usuarios);
+		}
+		catch (IOException erro) {
+			throw new UncheckedIOException(erro);
+		}
+	}
+
 	private long criar(String tipo, String documento, String saldo) {
 		// RETURNING: o PostgreSQL devolve o id gerado no próprio INSERT.
 		Long id = jdbcTemplate.queryForObject("""
@@ -53,6 +73,10 @@ public class ContasDeTeste {
 				VALUES ('Teste', ?, ?, ?, 'sem senha', now()) RETURNING id""",
 				Long.class, tipo, documento, UUID.randomUUID() + "@exemplo.com");
 		jdbcTemplate.update("INSERT INTO conta (usuario_id, saldo) VALUES (?, ?)", id, new BigDecimal(saldo));
+		// O saldo também precisa de uma linha no extrato, senão a conferência acusaria estas contas.
+		jdbcTemplate.update("""
+				INSERT INTO lancamento (conta_id, tipo, valor, saldo_depois, criado_em)
+				SELECT id, 'SALDO_INICIAL', saldo, saldo, now() FROM conta WHERE usuario_id = ? AND saldo > 0""", id);
 		return id;
 	}
 

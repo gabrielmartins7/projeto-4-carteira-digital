@@ -5,6 +5,7 @@ import java.util.List;
 
 import io.github.gabrielmartins7.carteira.conta.Conta;
 import io.github.gabrielmartins7.carteira.conta.ContaRepository;
+import io.github.gabrielmartins7.carteira.conta.ContaService;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
 import io.github.gabrielmartins7.carteira.usuario.TipoUsuario;
 import io.github.gabrielmartins7.carteira.usuario.Usuario;
@@ -20,14 +21,17 @@ public class TransferenciaService {
 
 	private final ContaRepository contaRepository;
 
+	private final ContaService contaService;
+
 	private final TransferenciaRepository transferenciaRepository;
 
 	private final Clock clock;
 
 	TransferenciaService(UsuarioRepository usuarioRepository, ContaRepository contaRepository,
-			TransferenciaRepository transferenciaRepository, Clock clock) {
+			ContaService contaService, TransferenciaRepository transferenciaRepository, Clock clock) {
 		this.usuarioRepository = usuarioRepository;
 		this.contaRepository = contaRepository;
+		this.contaService = contaService;
 		this.transferenciaRepository = transferenciaRepository;
 		this.clock = clock;
 	}
@@ -67,11 +71,11 @@ public class TransferenciaService {
 		Conta origem = conta(contas, pedido.payer(), "payer");
 		Conta destino = conta(contas, pedido.payee(), "payee");
 
-		origem.debitar(pedido.value());
-		destino.creditar(pedido.value());
-
-		// Não há save das contas: o Hibernate viu que mudaram e envia os UPDATEs sozinho, antes do COMMIT.
-		return Comprovante.de(transferenciaRepository.save(new Transferencia(pedido, clock.instant())));
+		// Grava a transferência antes de mover, porque as linhas do extrato precisam do id dela.
+		// Se faltar saldo, a exceção causa ROLLBACK, e esta linha some junto.
+		Transferencia transferencia = transferenciaRepository.save(new Transferencia(pedido, clock.instant()));
+		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
+		return Comprovante.de(transferencia);
 	}
 
 	private static Conta conta(List<Conta> contas, Long usuarioId, String campo) {

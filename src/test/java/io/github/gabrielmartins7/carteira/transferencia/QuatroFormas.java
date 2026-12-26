@@ -28,6 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * As duas primeiras são PESSIMISTAS (supõem que haverá disputa e fazem fila). As duas últimas são OTIMISTAS
  * (supõem que não haverá e, se houver, refazem).
  *
+ * <p>Não escrevem no extrato, para medir só o custo de proteger o saldo.
+ *
  * <p>Todas mexem nas contas em ordem de id, para não haver deadlock. Veja {@link TravasTest}.
  */
 class QuatroFormas {

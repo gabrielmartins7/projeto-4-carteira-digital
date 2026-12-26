@@ -1,9 +1,12 @@
 package io.github.gabrielmartins7.carteira.conta;
 
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 
 import io.github.gabrielmartins7.carteira.erro.NaoEncontradoException;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,8 +16,14 @@ public class ContaService {
 
 	private final ContaRepository contaRepository;
 
-	ContaService(ContaRepository contaRepository) {
+	private final LancamentoRepository lancamentoRepository;
+
+	private final Clock clock;
+
+	ContaService(ContaRepository contaRepository, LancamentoRepository lancamentoRepository, Clock clock) {
 		this.contaRepository = contaRepository;
+		this.lancamentoRepository = lancamentoRepository;
+		this.clock = clock;
 	}
 
 	/**
@@ -41,8 +50,40 @@ public class ContaService {
 	public ContaDetalhe depositar(Long usuarioId, Deposito deposito) {
 		Conta conta = contaRepository.trancar(List.of(usuarioId)).stream().findFirst()
 				.orElseThrow(() -> naoEncontrado(usuarioId));
-		conta.creditar(deposito.valor());
+		creditar(conta, TipoLancamento.DEPOSITO, deposito.valor(), null);
 		return ContaDetalhe.de(conta);
+	}
+
+	/**
+	 * Move dinheiro entre duas contas e escreve as duas linhas do extrato. Exemplo com R$ 30:
+	 * <pre>
+	 * Ana   TRANSFERENCIA_ENVIADA   -30.00
+	 * Beto  TRANSFERENCIA_RECEBIDA  +30.00     soma = 0
+	 * </pre>
+	 * As contas precisam vir de {@link ContaRepository#trancar}. MANDATORY: só dentro da transação de quem
+	 * chamou, para saldos, extrato e transferência valerem juntos ou não valerem.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void mover(Conta origem, Conta destino, BigDecimal valor, Long transferenciaId) {
+		origem.debitar(valor); // sem saldo, a exceção sai daqui e desfaz a transação inteira
+		registrar(origem, TipoLancamento.TRANSFERENCIA_ENVIADA, valor.negate(), transferenciaId);
+		creditar(destino, TipoLancamento.TRANSFERENCIA_RECEBIDA, valor, transferenciaId);
+	}
+
+	/** Uma página do extrato, da linha mais nova para a mais velha. */
+	@Transactional(readOnly = true)
+	public Extrato extrato(Long usuarioId, long antesDe, int tamanho) {
+		Conta conta = encontrar(usuarioId); // usuário inexistente dá 404, e não um extrato vazio
+		return Extrato.de(lancamentoRepository.extrato(conta.getId(), antesDe, Limit.of(tamanho + 1)), tamanho);
+	}
+
+	private void creditar(Conta conta, TipoLancamento tipo, BigDecimal valor, Long transferenciaId) {
+		conta.creditar(valor);
+		registrar(conta, tipo, valor, transferenciaId);
+	}
+
+	private void registrar(Conta conta, TipoLancamento tipo, BigDecimal valor, Long transferenciaId) {
+		lancamentoRepository.save(new Lancamento(conta, tipo, valor, transferenciaId, clock.instant()));
 	}
 
 	@Transactional(readOnly = true)
