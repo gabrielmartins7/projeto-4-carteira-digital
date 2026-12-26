@@ -1,0 +1,71 @@
+package io.github.gabrielmartins7.carteira.outbox;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/** Um evento esperando para ser enviado. O porquê desta tabela está na V5. */
+@Entity
+@Table(name = "evento_de_saida")
+public class EventoDeSaidaDomain {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	private UUID eventoId;
+
+	private String tipo;
+
+	/** O JSON pronto. A anotação avisa o Hibernate que a coluna é JSONB; sem ela, o banco recusaria o texto. */
+	@JdbcTypeCode(SqlTypes.JSON)
+	private String conteudo;
+
+	private Instant criadoEm;
+
+	/** Nulo = ainda não foi enviado. */
+	private Instant publicadoEm;
+
+	/** Exigido pelo JPA. */
+	protected EventoDeSaidaDomain() {
+	}
+
+	EventoDeSaidaDomain(UUID eventoId, String tipo, String conteudo, Instant agora) {
+		this.eventoId = eventoId;
+		this.tipo = tipo;
+		this.conteudo = conteudo;
+		this.criadoEm = agora;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public UUID getEventoId() {
+		return eventoId;
+	}
+
+	public String getTipo() {
+		return tipo;
+	}
+
+	public String getConteudo() {
+		return conteudo;
+	}
+
+	public Instant getCriadoEm() {
+		return criadoEm;
+	}
+
+	public Instant getPublicadoEm() {
+		return publicadoEm;
+	}
+
+}

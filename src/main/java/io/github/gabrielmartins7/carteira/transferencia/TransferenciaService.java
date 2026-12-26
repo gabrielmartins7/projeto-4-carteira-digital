@@ -10,6 +10,7 @@ import io.github.gabrielmartins7.carteira.conta.ContaDomain;
 import io.github.gabrielmartins7.carteira.conta.ContaRepository;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
+import io.github.gabrielmartins7.carteira.outbox.OutboxService;
 import io.github.gabrielmartins7.carteira.usuario.TipoUsuarioEnum;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioDomain;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
@@ -35,6 +36,8 @@ public class TransferenciaService {
 
 	private final TransactionTemplate transactionTemplate;
 
+	private final OutboxService outboxService;
+
 	private final ApplicationEventPublisher applicationEventPublisher;
 
 	private final Clock clock;
@@ -42,13 +45,14 @@ public class TransferenciaService {
 	TransferenciaService(UsuarioRepository usuarioRepository, ContaRepository contaRepository,
 			ContaService contaService, TransferenciaRepository transferenciaRepository,
 			AutorizadorClient autorizadorClient, TransactionTemplate transactionTemplate,
-			ApplicationEventPublisher applicationEventPublisher, Clock clock) {
+			OutboxService outboxService, ApplicationEventPublisher applicationEventPublisher, Clock clock) {
 		this.usuarioRepository = usuarioRepository;
 		this.contaRepository = contaRepository;
 		this.contaService = contaService;
 		this.transferenciaRepository = transferenciaRepository;
 		this.autorizadorClient = autorizadorClient;
 		this.transactionTemplate = transactionTemplate;
+		this.outboxService = outboxService;
 		this.applicationEventPublisher = applicationEventPublisher;
 		this.clock = clock;
 	}
@@ -146,6 +150,10 @@ public class TransferenciaService {
 		// Se faltar saldo, a exceção causa ROLLBACK, e esta linha some junto.
 		TransferenciaDomain transferencia = transferenciaRepository.save(new TransferenciaDomain(pedido, chave, clock.instant()));
 		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
+		// Na MESMA transação do dinheiro: ou ficam os dois, ou nenhum. É o que impede o aviso de se perder.
+		TransferenciaFeitaMensagemDTO mensagem = TransferenciaFeitaMensagemDTO.de(transferencia);
+		outboxService.gravar(mensagem.eventoId(), TransferenciaFeitaMensagemDTO.TIPO, mensagem);
+		// O caminho antigo, com a fila na memória. Sai quando o serviço de notificações assumir os avisos.
 		// Anuncia. Quem escuta (AvisoDeRecebimentoListener) só é chamado depois do COMMIT, e em outra thread.
 		applicationEventPublisher.publishEvent(new TransferenciaFeitaEvent(transferencia.getId()));
 		return new ResultadoDaTransferenciaDTO(ComprovanteDTO.de(transferencia), false);

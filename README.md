@@ -50,7 +50,13 @@ Depois do `COMMIT`, a API avisa quem recebeu pelo [serviço do desafio](https://
 - **Novas tentativas:** até 4, com espera crescente, para a falha passageira.
 - **Disjuntor** (*circuit breaker*, com Resilience4j): após 10 falhas seguidas, para de chamar por 10 segundos. O estado aparece em `/actuator/health`.
 
-Limites conhecidos: a fila está na memória, e um desligamento à força perde os avisos que estavam nela. Com centenas de pagamentos por segundo ela enche, e os avisos novos são descartados.
+Limites conhecidos: a fila está na memória, e um desligamento à força perde os avisos que estavam nela. Com centenas de pagamentos por segundo ela enche, e os avisos novos são descartados. O outbox, abaixo, existe para acabar com isso.
+
+## O outbox
+
+Gravar o dinheiro e avisar outro sistema são duas operações, e a API pode cair entre elas. Por isso, cada transferência grava um evento em `evento_de_saida` **na mesma transação** do dinheiro: ou ficam os dois, ou nenhum.
+
+Por enquanto os eventos só são guardados. O envio ao [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas), pelo RabbitMQ, está em construção.
 
 ## O login
 
@@ -127,7 +133,7 @@ No PowerShell, use `curl.exe`. O depósito é uma simulação, sem dinheiro de v
 
 ## Organização do código
 
-Uma pasta por assunto (`conta`, `transferencia`, `usuario`, `login`...), e o nome da classe diz o papel dela: `Controller`, `Service`, `Repository`, `Domain` (tabela), `DTO` (entrada e saída da API), `Enum`, `Client` (chama outro sistema), `Listener` (reage a um evento), `Handler` e `Config`.
+Uma pasta por assunto (`conta`, `transferencia`, `usuario`, `login`, `outbox`...), e o nome da classe diz o papel dela: `Controller`, `Service`, `Repository`, `Domain` (tabela), `DTO` (entrada e saída da API), `Enum`, `Client` (chama outro sistema), `Listener` (reage a um evento), `Handler` e `Config`.
 
 ## Testes
 

@@ -1,0 +1,43 @@
+package io.github.gabrielmartins7.carteira.outbox;
+
+import java.time.Clock;
+import java.util.UUID;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Guarda o que a carteira tem a contar para outros sistemas. Aqui nada é enviado: enviar é a etapa seguinte. */
+@Service
+public class OutboxService {
+
+	private final EventoDeSaidaRepository eventoDeSaidaRepository;
+
+	private final JsonMapper jsonMapper;
+
+	private final Clock clock;
+
+	OutboxService(EventoDeSaidaRepository eventoDeSaidaRepository, JsonMapper jsonMapper, Clock clock) {
+		this.eventoDeSaidaRepository = eventoDeSaidaRepository;
+		this.jsonMapper = jsonMapper;
+		this.clock = clock;
+	}
+
+	/**
+	 * Grava o evento na transação de quem chamou.
+	 *
+	 * <p><b>{@code MANDATORY}</b> = "exijo uma transação já aberta". O padrão ({@code REQUIRED}) abriria uma nova
+	 * se não houvesse, e o evento seria gravado separado do dinheiro: o defeito que o outbox existe para evitar,
+	 * de volta e em silêncio. Com {@code MANDATORY}, quem esquecer recebe um erro na hora.
+	 *
+	 * <p>Exemplo: {@code gravar(id, "transferencia.feita", mensagem)}, com a mensagem virando JSON.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void gravar(UUID eventoId, String tipo, Object mensagem) {
+		eventoDeSaidaRepository.save(new EventoDeSaidaDomain(eventoId, tipo, jsonMapper.writeValueAsString(mensagem),
+				clock.instant()));
+	}
+
+}
