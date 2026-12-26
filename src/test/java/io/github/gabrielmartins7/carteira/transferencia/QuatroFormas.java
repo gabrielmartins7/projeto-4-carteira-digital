@@ -167,8 +167,8 @@ class QuatroFormas {
 
 	private void registrar(long pagador, long recebedor, BigDecimal valor) {
 		jdbcTemplate.update("""
-				INSERT INTO transferencia (pagador_id, recebedor_id, valor, criada_em)
-				VALUES (?, ?, ?, now())""", pagador, recebedor, valor);
+				INSERT INTO transferencia (pagador_id, recebedor_id, valor, criada_em, chave_idempotencia)
+				VALUES (?, ?, ?, now(), gen_random_uuid())""", pagador, recebedor, valor);
 	}
 
 	/**

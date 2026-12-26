@@ -11,7 +11,7 @@ API de transferências entre usuários e lojistas, sem perder nem duplicar dinhe
 3. Repetir a mesma requisição não transfere duas vezes.
 4. Se o autorizador externo cair, o erro é claro e nada é alterado.
 
-As garantias 1 e 2 já valem. As garantias 3 e 4 são os próximos passos.
+As garantias 1, 2 e 3 já valem. A garantia 4 é o próximo passo.
 
 ## Como o dinheiro não se perde
 
@@ -59,9 +59,16 @@ A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. 
 | `GET /usuarios/{id}/conta` | `200` com o saldo; `404` |
 | `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400`; `404` |
 | `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404`; `503` |
-| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito; `422` se uma regra não deixa; `503` se a conta ficou ocupada |
+| `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra não deixa; `503` se a conta ficou ocupada |
 
-O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo e usuário que não existe.
+O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo, usuário que não existe e chave reaproveitada em outro pagamento.
+
+O header `Idempotency-Key` é obrigatório: um UUID novo por pagamento, repetido em cada nova tentativa. A repetição devolve o comprovante original, com `Idempotent-Replayed: true`, e não move dinheiro. Um pedido recusado não gasta a chave. O depósito, que aqui só simula a entrada de dinheiro, ainda não tem essa proteção.
+
+```bash
+curl -i -X POST localhost:8080/transfer -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7" --data "@exemplos/transferencia.json"
+```
 
 O tipo `COMUM` usa CPF, e o `LOJISTA` usa CNPJ, no formato antigo ou no novo, com letras. A máscara é opcional. Cadastrar abre a conta com saldo zero.
 

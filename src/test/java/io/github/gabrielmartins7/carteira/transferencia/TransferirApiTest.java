@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
@@ -104,7 +106,7 @@ class TransferirApiTest {
 	}
 
 	private ResultActions transferir(String valor, long pagador, long recebedor) throws Exception {
-		return mockMvc.perform(post("/transfer").contentType(MediaType.APPLICATION_JSON).content("""
+		return mockMvc.perform(post("/transfer").header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "value": %s, "payer": %d, "payee": %d }""".formatted(valor, pagador, recebedor)));
 	}
 

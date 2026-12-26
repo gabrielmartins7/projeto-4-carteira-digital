@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -53,6 +54,12 @@ class TratadorDeErros {
 					Map.of(causa.getPath().getLast().getPropertyName(), "valor inválido"));
 		}
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Corpo ausente ou JSON inválido");
+	}
+
+	/** Faltou um header obrigatório, como o {@code Idempotency-Key}. */
+	@ExceptionHandler(MissingRequestHeaderException.class)
+	ProblemDetail semHeader(MissingRequestHeaderException erro) {
+		return problema(HttpStatus.BAD_REQUEST, "Dados inválidos", Map.of(erro.getHeaderName(), "header obrigatório"));
 	}
 
 	@ExceptionHandler(NaoEncontradoException.class)

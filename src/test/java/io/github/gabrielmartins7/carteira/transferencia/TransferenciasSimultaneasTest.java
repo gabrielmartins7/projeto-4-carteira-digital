@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 
 import io.github.gabrielmartins7.carteira.AoMesmoTempo;
@@ -117,7 +118,7 @@ class TransferenciasSimultaneasTest {
 	private int aoMesmoTempo(List<PedidoDeTransferencia> pedidos) throws Exception {
 		return AoMesmoTempo.contarAceitas(pedidos.stream().<Callable<Boolean>>map(pedido -> () -> {
 			try {
-				transferenciaService.transferir(pedido);
+				transferenciaService.transferir(pedido, UUID.randomUUID()); // chave nova: outro pagamento
 				return true;
 			}
 			catch (RegraVioladaException saldoInsuficiente) {

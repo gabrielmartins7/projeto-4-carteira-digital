@@ -2,6 +2,8 @@ package io.github.gabrielmartins7.carteira.transferencia;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.conta.Conta;
 import io.github.gabrielmartins7.carteira.conta.ContaRepository;
@@ -53,10 +55,14 @@ public class TransferenciaService {
 	 *
 	 * <p>Só as contas envolvidas ficam trancadas. Transferências entre outras pessoas correm em paralelo.
 	 *
+	 * <p><b>Pedido repetido.</b> Se a chave já foi usada por este pagador, nada é movido, e a resposta é o
+	 * comprovante original. A chave é gravada na mesma transação do dinheiro, então nunca existe uma sem o outro.
+	 * Por isso também, um pedido recusado não gasta a chave.
+	 *
 	 * <p>As outras formas de resolver e a medição de cada uma estão em {@code QuatroFormas}, nos testes.
 	 */
 	@Transactional
-	public Comprovante transferir(PedidoDeTransferencia pedido) {
+	public ResultadoDaTransferencia transferir(PedidoDeTransferencia pedido, UUID chave) {
 		if (pedido.payer().equals(pedido.payee())) {
 			throw new RegraVioladaException("payee", "não é possível transferir para si mesmo");
 		}
@@ -68,14 +74,28 @@ public class TransferenciaService {
 
 		// A partir daqui, ninguém mais altera estas duas contas até o nosso COMMIT.
 		List<Conta> contas = contaRepository.trancar(List.of(pedido.payer(), pedido.payee()));
+
+		// Procura a chave DEPOIS de trancar. Com duas cópias do pedido juntas, a segunda espera na linha de cima
+		// e, quando chega aqui, já enxerga a transferência da primeira. Se procurasse antes, as duas leriam
+		// "chave nova" e tentariam pagar.
+		Optional<Transferencia> anterior = transferenciaRepository
+				.findByPagadorIdAndChaveIdempotencia(pedido.payer(), chave);
+		if (anterior.isPresent()) {
+			if (!anterior.get().corresponde(pedido)) {
+				// Devolver o comprovante antigo esconderia o defeito de quem chama: ele acharia que pagou o novo.
+				throw new RegraVioladaException("Idempotency-Key", "chave já usada em outra transferência");
+			}
+			return new ResultadoDaTransferencia(Comprovante.de(anterior.get()), true);
+		}
+
 		Conta origem = conta(contas, pedido.payer(), "payer");
 		Conta destino = conta(contas, pedido.payee(), "payee");
 
 		// Grava a transferência antes de mover, porque as linhas do extrato precisam do id dela.
 		// Se faltar saldo, a exceção causa ROLLBACK, e esta linha some junto.
-		Transferencia transferencia = transferenciaRepository.save(new Transferencia(pedido, clock.instant()));
+		Transferencia transferencia = transferenciaRepository.save(new Transferencia(pedido, chave, clock.instant()));
 		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
-		return Comprovante.de(transferencia);
+		return new ResultadoDaTransferencia(Comprovante.de(transferencia), false);
 	}
 
 	private static Conta conta(List<Conta> contas, Long usuarioId, String campo) {

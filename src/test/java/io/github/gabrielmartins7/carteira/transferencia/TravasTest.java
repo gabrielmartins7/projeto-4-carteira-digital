@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
@@ -83,7 +84,8 @@ class TravasTest {
 			try {
 				// Em outra thread: na mesma, o pedido entraria nesta transação e não esperaria por si próprio.
 				AoMesmoTempo.contarAceitas(List.of(() -> {
-					mockMvc.perform(post("/transfer").contentType(MediaType.APPLICATION_JSON).content("""
+					mockMvc.perform(post("/transfer").header("Idempotency-Key", UUID.randomUUID())
+							.contentType(MediaType.APPLICATION_JSON).content("""
 							{ "value": 10, "payer": %d, "payee": %d }""".formatted(ana, beto)))
 							.andExpect(status().isServiceUnavailable())
 							.andExpect(header().string("Retry-After", "1"))

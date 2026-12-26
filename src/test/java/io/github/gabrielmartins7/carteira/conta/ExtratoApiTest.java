@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
@@ -144,7 +145,8 @@ class ExtratoApiTest {
 	}
 
 	private Long transferir(long pagador, long recebedor, String valor) {
-		return transferenciaService.transferir(new PedidoDeTransferencia(new BigDecimal(valor), pagador, recebedor)).id();
+		var pedido = new PedidoDeTransferencia(new BigDecimal(valor), pagador, recebedor);
+		return transferenciaService.transferir(pedido, UUID.randomUUID()).comprovante().id();
 	}
 
 }

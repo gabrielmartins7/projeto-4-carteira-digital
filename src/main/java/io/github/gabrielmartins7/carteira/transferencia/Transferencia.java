@@ -3,6 +3,7 @@ package io.github.gabrielmartins7.carteira.transferencia;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,15 +26,28 @@ public class Transferencia {
 
 	private Instant criadaEm;
 
+	/** Quem chama inventa uma por pagamento. Nula só nas transferências anteriores à V4. */
+	private UUID chaveIdempotencia;
+
 	/** Exigido pelo JPA. */
 	protected Transferencia() {
 	}
 
-	Transferencia(PedidoDeTransferencia pedido, Instant agora) {
+	Transferencia(PedidoDeTransferencia pedido, UUID chave, Instant agora) {
+		this.chaveIdempotencia = chave;
 		this.pagadorId = pedido.payer();
 		this.recebedorId = pedido.payee();
 		this.valor = pedido.value().setScale(2); // 10 vira 10.00. A validação já garantiu no máximo 2 casas.
 		this.criadaEm = agora.truncatedTo(ChronoUnit.MICROS); // a precisão que o banco guarda
+	}
+
+	/**
+	 * O pedido é o mesmo que gerou esta transferência? O pagador nem entra na conta: a busca já foi por ele.
+	 *
+	 * <p>{@code compareTo}, e não {@code equals}: 30 e 30.00 são o mesmo dinheiro.
+	 */
+	boolean corresponde(PedidoDeTransferencia pedido) {
+		return recebedorId.equals(pedido.payee()) && valor.compareTo(pedido.value()) == 0;
 	}
 
 	public Long getId() {
