@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
  * @param payer id do usuário que paga
  * @param payee id do usuário que recebe
  */
-public record PedidoDeTransferencia(
+public record PedidoDeTransferenciaDTO(
 
 		@ValorEmReais BigDecimal value,
 

@@ -1,6 +1,6 @@
 package io.github.gabrielmartins7.carteira.autorizador;
 
-import io.github.gabrielmartins7.carteira.ClienteHttp;
+import io.github.gabrielmartins7.carteira.ClienteHttpFactory;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -13,7 +13,7 @@ class AutorizadorConfig {
 
 	@Bean
 	RestClient autorizadorRestClient(AutorizadorProperties propriedades) {
-		return ClienteHttp.comLimites(propriedades.tempoParaConectar(), propriedades.tempoParaResponder());
+		return ClienteHttpFactory.comLimites(propriedades.tempoParaConectar(), propriedades.tempoParaResponder());
 	}
 
 }

@@ -7,12 +7,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Teste de unidade: sem Spring e sem banco, roda em milissegundos. */
-class DocumentoTest {
+class DocumentoUtilsTest {
 
 	@ParameterizedTest // roda o mesmo teste uma vez para cada valor da lista
 	@ValueSource(strings = {"529.982.247-25", "52998224725", " 111.444.777-35 "})
 	void aceitaCpfComOuSemMascara(String cpf) {
-		assertThat(Documento.cpfValido(Documento.limpar(cpf))).isTrue();
+		assertThat(DocumentoUtils.cpfValido(DocumentoUtils.limpar(cpf))).isTrue();
 	}
 
 	@ParameterizedTest
@@ -24,7 +24,7 @@ class DocumentoTest {
 			"529a98224725", // letra no meio
 			"" })
 	void recusaCpfErrado(String cpf) {
-		assertThat(Documento.cpfValido(Documento.limpar(cpf))).isFalse();
+		assertThat(DocumentoUtils.cpfValido(DocumentoUtils.limpar(cpf))).isFalse();
 	}
 
 	@ParameterizedTest
@@ -33,7 +33,7 @@ class DocumentoTest {
 			"12.ABC.345/01DE-35", // formato novo, o exemplo da Receita Federal
 			"12abc34501de35" }) // minúsculas também servem
 	void aceitaCnpjAntigoENovo(String cnpj) {
-		assertThat(Documento.cnpjValido(Documento.limpar(cnpj))).isTrue();
+		assertThat(DocumentoUtils.cnpjValido(DocumentoUtils.limpar(cnpj))).isTrue();
 	}
 
 	@ParameterizedTest
@@ -44,13 +44,13 @@ class DocumentoTest {
 			"00.000.000/0000-00",
 			"529.982.247-25" }) // um CPF não serve como CNPJ
 	void recusaCnpjErrado(String cnpj) {
-		assertThat(Documento.cnpjValido(Documento.limpar(cnpj))).isFalse();
+		assertThat(DocumentoUtils.cnpjValido(DocumentoUtils.limpar(cnpj))).isFalse();
 	}
 
 	@Test
 	void escondeOCpfEMostraOCnpj() {
-		assertThat(Documento.exibir("52998224725")).isEqualTo("***.982.247-**");
-		assertThat(Documento.exibir("12ABC34501DE35")).isEqualTo("12.ABC.345/01DE-35");
+		assertThat(DocumentoUtils.exibir("52998224725")).isEqualTo("***.982.247-**");
+		assertThat(DocumentoUtils.exibir("12ABC34501DE35")).isEqualTo("12.ABC.345/01DE-35");
 	}
 
 }

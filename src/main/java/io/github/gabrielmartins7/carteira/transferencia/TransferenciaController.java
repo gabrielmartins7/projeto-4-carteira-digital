@@ -28,9 +28,9 @@ class TransferenciaController {
 	 * tivesse acontecido. {@code Idempotent-Replayed: true} só serve para investigar.
 	 */
 	@PostMapping("/transfer")
-	ResponseEntity<Comprovante> transferir(@RequestHeader("Idempotency-Key") UUID chave,
-			@Valid @RequestBody PedidoDeTransferencia pedido) {
-		ResultadoDaTransferencia resultado = transferenciaService.transferir(pedido, chave);
+	ResponseEntity<ComprovanteDTO> transferir(@RequestHeader("Idempotency-Key") UUID chave,
+			@Valid @RequestBody PedidoDeTransferenciaDTO pedido) {
+		ResultadoDaTransferenciaDTO resultado = transferenciaService.transferir(pedido, chave);
 		ResponseEntity.BodyBuilder resposta = ResponseEntity.status(HttpStatus.CREATED);
 		if (resultado.repetida()) {
 			resposta.header("Idempotent-Replayed", "true");

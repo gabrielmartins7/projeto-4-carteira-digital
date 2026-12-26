@@ -7,9 +7,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /** Cria clientes HTTP que nunca esperam para sempre. Use sempre este, em vez de {@code RestClient.create()}. */
-public final class ClienteHttp {
+public final class ClienteHttpFactory {
 
-	private ClienteHttp() {
+	private ClienteHttpFactory() {
 	}
 
 	/**

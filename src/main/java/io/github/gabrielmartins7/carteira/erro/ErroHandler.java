@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class TratadorDeErros {
+class ErroHandler {
 
 	/** O {@code @Valid} reprovou algum campo. */
 	@ExceptionHandler(MethodArgumentNotValidException.class)

@@ -192,7 +192,7 @@ class CadastrarUsuarioApiTest {
 	/** Se alguém escrever o cadastro no log, a senha e o CPF não podem aparecer. */
 	@Test
 	void oToStringNaoMostraDadosPessoais() {
-		var cadastro = new CadastroDeUsuario(TipoUsuario.COMUM, "Ana", "52998224725", "ana@exemplo.com", "segredo123");
+		var cadastro = new CadastroDeUsuarioDTO(TipoUsuarioEnum.COMUM, "Ana", "52998224725", "ana@exemplo.com", "segredo123");
 		assertThat(cadastro.toString()).doesNotContain("segredo123", "52998224725", "ana@exemplo.com");
 	}
 

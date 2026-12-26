@@ -10,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 /**
  * Uma linha do extrato. Só nasce: não tem nenhum método que altere, e o banco recusa UPDATE e DELETE.
@@ -17,7 +18,8 @@ import jakarta.persistence.Id;
  * <p>Exemplo: Ana tinha R$ 100 e pagou R$ 30. Na conta dela: valor -30.00, saldoDepois 70.00.
  */
 @Entity
-public class Lancamento {
+@Table(name = "lancamento")
+public class LancamentoDomain {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,7 +32,7 @@ public class Lancamento {
 
 	/** STRING grava o nome. O padrão gravaria a posição (0, 1...), e reordenar o enum trocaria o passado. */
 	@Enumerated(EnumType.STRING)
-	private TipoLancamento tipo;
+	private TipoLancamentoEnum tipo;
 
 	private BigDecimal valor;
 
@@ -39,11 +41,11 @@ public class Lancamento {
 	private Instant criadoEm;
 
 	/** Exigido pelo JPA. */
-	protected Lancamento() {
+	protected LancamentoDomain() {
 	}
 
 	/** Chame DEPOIS de mexer na conta: o saldo dela é copiado para {@code saldoDepois}. */
-	Lancamento(Conta conta, TipoLancamento tipo, BigDecimal valor, Long transferenciaId, Instant agora) {
+	LancamentoDomain(ContaDomain conta, TipoLancamentoEnum tipo, BigDecimal valor, Long transferenciaId, Instant agora) {
 		this.contaId = conta.getId();
 		this.transferenciaId = transferenciaId;
 		this.tipo = tipo;

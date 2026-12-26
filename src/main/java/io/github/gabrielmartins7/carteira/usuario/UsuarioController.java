@@ -2,10 +2,10 @@ package io.github.gabrielmartins7.carteira.usuario;
 
 import java.net.URI;
 
-import io.github.gabrielmartins7.carteira.conta.ContaDetalhe;
+import io.github.gabrielmartins7.carteira.conta.ContaDetalheDTO;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
-import io.github.gabrielmartins7.carteira.conta.Deposito;
-import io.github.gabrielmartins7.carteira.conta.Extrato;
+import io.github.gabrielmartins7.carteira.conta.DepositoDTO;
+import io.github.gabrielmartins7.carteira.conta.ExtratoDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -38,25 +38,25 @@ class UsuarioController {
 
 	/** 201 Created, com o header {@code Location: /usuarios/1}, o endereço do que foi criado. */
 	@PostMapping
-	ResponseEntity<UsuarioDetalhe> cadastrar(@Valid @RequestBody CadastroDeUsuario cadastro) {
-		UsuarioDetalhe usuario = usuarioService.cadastrar(cadastro);
+	ResponseEntity<UsuarioDetalheDTO> cadastrar(@Valid @RequestBody CadastroDeUsuarioDTO cadastro) {
+		UsuarioDetalheDTO usuario = usuarioService.cadastrar(cadastro);
 		return ResponseEntity.created(URI.create("/usuarios/" + usuario.id())).body(usuario);
 	}
 
 	@GetMapping("/{id}")
-	UsuarioDetalhe buscar(@PathVariable Long id) {
+	UsuarioDetalheDTO buscar(@PathVariable Long id) {
 		return usuarioService.buscar(id);
 	}
 
 	/** Exemplo de resposta: {@code { "usuarioId": 1, "saldo": 0.00 }}. */
 	@GetMapping("/{id}/conta")
-	ContaDetalhe conta(@PathVariable Long id) {
+	ContaDetalheDTO conta(@PathVariable Long id) {
 		return contaService.buscarPorUsuario(id);
 	}
 
 	/** Devolve a conta com o saldo novo. */
 	@PostMapping("/{id}/depositos")
-	ContaDetalhe depositar(@PathVariable Long id, @Valid @RequestBody Deposito deposito) {
+	ContaDetalheDTO depositar(@PathVariable Long id, @Valid @RequestBody DepositoDTO deposito) {
 		return contaService.depositar(id, deposito);
 	}
 
@@ -67,7 +67,7 @@ class UsuarioController {
 	 * <p>O limite de 100 impede que um pedido só carregue milhões de linhas.
 	 */
 	@GetMapping("/{id}/extrato")
-	Extrato extrato(@PathVariable Long id, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long antesDe,
+	ExtratoDTO extrato(@PathVariable Long id, @RequestParam(defaultValue = "" + Long.MAX_VALUE) long antesDe,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho) {
 		return contaService.extrato(id, antesDe, tamanho);
 	}

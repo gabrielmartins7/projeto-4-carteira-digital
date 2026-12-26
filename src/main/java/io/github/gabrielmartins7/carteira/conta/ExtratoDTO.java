@@ -7,15 +7,15 @@ import java.util.List;
  *
  * @param proximo passe em {@code ?antesDe=} para ver as linhas mais antigas; nulo quando não há mais
  */
-public record Extrato(List<ItemDoExtrato> lancamentos, Long proximo) {
+public record ExtratoDTO(List<ItemDoExtratoDTO> lancamentos, Long proximo) {
 
 	/** Recebe uma linha a MAIS que o tamanho pedido: se ela veio, existe outra página. Evita um count(*). */
-	static Extrato de(List<ItemDoExtrato> linhas, int tamanho) {
+	static ExtratoDTO de(List<ItemDoExtratoDTO> linhas, int tamanho) {
 		if (linhas.size() <= tamanho) {
-			return new Extrato(linhas, null);
+			return new ExtratoDTO(linhas, null);
 		}
-		List<ItemDoExtrato> pagina = linhas.subList(0, tamanho);
-		return new Extrato(pagina, pagina.getLast().id());
+		List<ItemDoExtratoDTO> pagina = linhas.subList(0, tamanho);
+		return new ExtratoDTO(pagina, pagina.getLast().id());
 	}
 
 }

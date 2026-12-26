@@ -6,12 +6,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.autorizador.AutorizadorClient;
-import io.github.gabrielmartins7.carteira.conta.Conta;
+import io.github.gabrielmartins7.carteira.conta.ContaDomain;
 import io.github.gabrielmartins7.carteira.conta.ContaRepository;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
-import io.github.gabrielmartins7.carteira.usuario.TipoUsuario;
-import io.github.gabrielmartins7.carteira.usuario.Usuario;
+import io.github.gabrielmartins7.carteira.usuario.TipoUsuarioEnum;
+import io.github.gabrielmartins7.carteira.usuario.UsuarioDomain;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -67,13 +67,13 @@ public class TransferenciaService {
 	 * transação, a anotação faz o Hibernate guardar a conexão da primeira leitura até o fim do método. Com 200
 	 * pedidos juntos, cada um segurava uma conexão e esperava por outra para mover o dinheiro: tudo parou.
 	 */
-	public ResultadoDaTransferencia transferir(PedidoDeTransferencia pedido, UUID chave) {
+	public ResultadoDaTransferenciaDTO transferir(PedidoDeTransferenciaDTO pedido, UUID chave) {
 		// Se quem chama abriu uma transação, o problema voltaria sem ninguém perceber. Melhor falhar na hora.
 		Assert.state(!TransactionSynchronizationManager.isActualTransactionActive(),
 				"transferir() não pode ser chamado dentro de uma transação");
 		conferirPessoas(pedido);
 		// Repetição de um pagamento já feito: devolve o comprovante, mesmo que o autorizador esteja fora.
-		Optional<ResultadoDaTransferencia> repetida = procurarRepetida(pedido, chave);
+		Optional<ResultadoDaTransferenciaDTO> repetida = procurarRepetida(pedido, chave);
 		if (repetida.isPresent()) {
 			return repetida.get();
 		}
@@ -83,25 +83,25 @@ public class TransferenciaService {
 		return transactionTemplate.execute(transacao -> mover(pedido, chave));
 	}
 
-	private void conferirPessoas(PedidoDeTransferencia pedido) {
+	private void conferirPessoas(PedidoDeTransferenciaDTO pedido) {
 		if (pedido.payer().equals(pedido.payee())) {
 			throw new RegraVioladaException("payee", "não é possível transferir para si mesmo");
 		}
-		Usuario pagador = usuarioRepository.findById(pedido.payer())
+		UsuarioDomain pagador = usuarioRepository.findById(pedido.payer())
 				.orElseThrow(() -> new RegraVioladaException("payer", "usuário não existe"));
-		if (pagador.getTipo() == TipoUsuario.LOJISTA) {
+		if (pagador.getTipo() == TipoUsuarioEnum.LOJISTA) {
 			throw new RegraVioladaException("payer", "lojista só recebe transferências");
 		}
 	}
 
 	/** Vazio se a chave é nova para este pagador. */
-	private Optional<ResultadoDaTransferencia> procurarRepetida(PedidoDeTransferencia pedido, UUID chave) {
+	private Optional<ResultadoDaTransferenciaDTO> procurarRepetida(PedidoDeTransferenciaDTO pedido, UUID chave) {
 		return transferenciaRepository.findByPagadorIdAndChaveIdempotencia(pedido.payer(), chave).map(anterior -> {
 			if (!anterior.corresponde(pedido)) {
 				// Devolver o comprovante antigo esconderia o defeito de quem chama: ele acharia que pagou o novo.
 				throw new RegraVioladaException("Idempotency-Key", "chave já usada em outra transferência");
 			}
-			return new ResultadoDaTransferencia(Comprovante.de(anterior), true);
+			return new ResultadoDaTransferenciaDTO(ComprovanteDTO.de(anterior), true);
 		});
 	}
 
@@ -128,30 +128,30 @@ public class TransferenciaService {
 	 *
 	 * <p>As outras formas de resolver e a medição de cada uma estão em {@code QuatroFormas}, nos testes.
 	 */
-	private ResultadoDaTransferencia mover(PedidoDeTransferencia pedido, UUID chave) {
+	private ResultadoDaTransferenciaDTO mover(PedidoDeTransferenciaDTO pedido, UUID chave) {
 		// A partir daqui, ninguém mais altera estas duas contas até o nosso COMMIT.
-		List<Conta> contas = contaRepository.trancar(List.of(pedido.payer(), pedido.payee()));
+		List<ContaDomain> contas = contaRepository.trancar(List.of(pedido.payer(), pedido.payee()));
 
 		// Procura a chave DE NOVO, agora com a conta trancada. Com duas cópias do pedido juntas, as duas passaram
 		// pela primeira busca com "chave nova". A segunda espera na linha de cima e, aqui, já enxerga a primeira.
-		Optional<ResultadoDaTransferencia> repetida = procurarRepetida(pedido, chave);
+		Optional<ResultadoDaTransferenciaDTO> repetida = procurarRepetida(pedido, chave);
 		if (repetida.isPresent()) {
 			return repetida.get();
 		}
 
-		Conta origem = conta(contas, pedido.payer(), "payer");
-		Conta destino = conta(contas, pedido.payee(), "payee");
+		ContaDomain origem = conta(contas, pedido.payer(), "payer");
+		ContaDomain destino = conta(contas, pedido.payee(), "payee");
 
 		// Grava a transferência antes de mover, porque as linhas do extrato precisam do id dela.
 		// Se faltar saldo, a exceção causa ROLLBACK, e esta linha some junto.
-		Transferencia transferencia = transferenciaRepository.save(new Transferencia(pedido, chave, clock.instant()));
+		TransferenciaDomain transferencia = transferenciaRepository.save(new TransferenciaDomain(pedido, chave, clock.instant()));
 		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
-		// Anuncia. Quem escuta (AvisoDeRecebimento) só é chamado depois do COMMIT, e em outra thread.
-		applicationEventPublisher.publishEvent(new TransferenciaFeita(transferencia.getId()));
-		return new ResultadoDaTransferencia(Comprovante.de(transferencia), false);
+		// Anuncia. Quem escuta (AvisoDeRecebimentoListener) só é chamado depois do COMMIT, e em outra thread.
+		applicationEventPublisher.publishEvent(new TransferenciaFeitaEvent(transferencia.getId()));
+		return new ResultadoDaTransferenciaDTO(ComprovanteDTO.de(transferencia), false);
 	}
 
-	private static Conta conta(List<Conta> contas, Long usuarioId, String campo) {
+	private static ContaDomain conta(List<ContaDomain> contas, Long usuarioId, String campo) {
 		return contas.stream().filter(conta -> conta.getUsuarioId().equals(usuarioId)).findFirst()
 				.orElseThrow(() -> new RegraVioladaException(campo, "usuário não existe"));
 	}

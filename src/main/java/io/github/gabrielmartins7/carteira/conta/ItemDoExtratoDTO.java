@@ -12,6 +12,6 @@ import java.time.Instant;
  *
  * @param pessoa quem pagou ou recebeu do outro lado; nulo no depósito. Só o nome: nem CPF, nem e-mail
  */
-public record ItemDoExtrato(Long id, TipoLancamento tipo, BigDecimal valor, BigDecimal saldoDepois, String pessoa,
+public record ItemDoExtratoDTO(Long id, TipoLancamentoEnum tipo, BigDecimal valor, BigDecimal saldoDepois, String pessoa,
 		Instant criadoEm) {
 }

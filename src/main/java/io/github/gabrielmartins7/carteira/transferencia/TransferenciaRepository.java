@@ -5,8 +5,8 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-interface TransferenciaRepository extends JpaRepository<Transferencia, Long> {
+interface TransferenciaRepository extends JpaRepository<TransferenciaDomain, Long> {
 
-	Optional<Transferencia> findByPagadorIdAndChaveIdempotencia(Long pagadorId, UUID chaveIdempotencia);
+	Optional<TransferenciaDomain> findByPagadorIdAndChaveIdempotencia(Long pagadorId, UUID chaveIdempotencia);
 
 }

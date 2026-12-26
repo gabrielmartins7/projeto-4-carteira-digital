@@ -34,7 +34,7 @@ public class ContaService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void abrir(Long usuarioId) {
-		contaRepository.save(new Conta(usuarioId));
+		contaRepository.save(new ContaDomain(usuarioId));
 	}
 
 	/**
@@ -47,11 +47,11 @@ public class ContaService {
 	 * saldo, e um apagaria o outro.
 	 */
 	@Transactional
-	public ContaDetalhe depositar(Long usuarioId, Deposito deposito) {
-		Conta conta = contaRepository.trancar(List.of(usuarioId)).stream().findFirst()
+	public ContaDetalheDTO depositar(Long usuarioId, DepositoDTO deposito) {
+		ContaDomain conta = contaRepository.trancar(List.of(usuarioId)).stream().findFirst()
 				.orElseThrow(() -> naoEncontrado(usuarioId));
-		creditar(conta, TipoLancamento.DEPOSITO, deposito.valor(), null);
-		return ContaDetalhe.de(conta);
+		creditar(conta, TipoLancamentoEnum.DEPOSITO, deposito.valor(), null);
+		return ContaDetalheDTO.de(conta);
 	}
 
 	/**
@@ -64,34 +64,34 @@ public class ContaService {
 	 * chamou, para saldos, extrato e transferência valerem juntos ou não valerem.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void mover(Conta origem, Conta destino, BigDecimal valor, Long transferenciaId) {
+	public void mover(ContaDomain origem, ContaDomain destino, BigDecimal valor, Long transferenciaId) {
 		origem.debitar(valor); // sem saldo, a exceção sai daqui e desfaz a transação inteira
-		registrar(origem, TipoLancamento.TRANSFERENCIA_ENVIADA, valor.negate(), transferenciaId);
-		creditar(destino, TipoLancamento.TRANSFERENCIA_RECEBIDA, valor, transferenciaId);
+		registrar(origem, TipoLancamentoEnum.TRANSFERENCIA_ENVIADA, valor.negate(), transferenciaId);
+		creditar(destino, TipoLancamentoEnum.TRANSFERENCIA_RECEBIDA, valor, transferenciaId);
 	}
 
 	/** Uma página do extrato, da linha mais nova para a mais velha. */
 	@Transactional(readOnly = true)
-	public Extrato extrato(Long usuarioId, long antesDe, int tamanho) {
-		Conta conta = encontrar(usuarioId); // usuário inexistente dá 404, e não um extrato vazio
-		return Extrato.de(lancamentoRepository.extrato(conta.getId(), antesDe, Limit.of(tamanho + 1)), tamanho);
+	public ExtratoDTO extrato(Long usuarioId, long antesDe, int tamanho) {
+		ContaDomain conta = encontrar(usuarioId); // usuário inexistente dá 404, e não um extrato vazio
+		return ExtratoDTO.de(lancamentoRepository.extrato(conta.getId(), antesDe, Limit.of(tamanho + 1)), tamanho);
 	}
 
-	private void creditar(Conta conta, TipoLancamento tipo, BigDecimal valor, Long transferenciaId) {
+	private void creditar(ContaDomain conta, TipoLancamentoEnum tipo, BigDecimal valor, Long transferenciaId) {
 		conta.creditar(valor);
 		registrar(conta, tipo, valor, transferenciaId);
 	}
 
-	private void registrar(Conta conta, TipoLancamento tipo, BigDecimal valor, Long transferenciaId) {
-		lancamentoRepository.save(new Lancamento(conta, tipo, valor, transferenciaId, clock.instant()));
+	private void registrar(ContaDomain conta, TipoLancamentoEnum tipo, BigDecimal valor, Long transferenciaId) {
+		lancamentoRepository.save(new LancamentoDomain(conta, tipo, valor, transferenciaId, clock.instant()));
 	}
 
 	@Transactional(readOnly = true)
-	public ContaDetalhe buscarPorUsuario(Long usuarioId) {
-		return ContaDetalhe.de(encontrar(usuarioId));
+	public ContaDetalheDTO buscarPorUsuario(Long usuarioId) {
+		return ContaDetalheDTO.de(encontrar(usuarioId));
 	}
 
-	private Conta encontrar(Long usuarioId) {
+	private ContaDomain encontrar(Long usuarioId) {
 		return contaRepository.findByUsuarioId(usuarioId).orElseThrow(() -> naoEncontrado(usuarioId));
 	}
 

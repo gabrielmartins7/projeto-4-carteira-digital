@@ -7,17 +7,20 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 /** Uma linha da tabela {@code conta}: o dinheiro de um usuário. */
 @Entity
-public class Conta {
+// Sem o @Table, o Hibernate procuraria uma tabela com o nome da classe: "conta_domain".
+@Table(name = "conta")
+public class ContaDomain {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
 	/**
-	 * Só o id do dono, e não um {@code @OneToOne Usuario}. Mexer no saldo não precisa dos dados da pessoa, e
+	 * Só o id do dono, e não um {@code @OneToOne UsuarioDomain}. Mexer no saldo não precisa dos dados da pessoa, e
 	 * assim nenhum SELECT extra em usuario aparece sem querer.
 	 */
 	private Long usuarioId;
@@ -32,10 +35,10 @@ public class Conta {
 	private BigDecimal saldo;
 
 	/** Exigido pelo JPA. */
-	protected Conta() {
+	protected ContaDomain() {
 	}
 
-	Conta(Long usuarioId) {
+	ContaDomain(Long usuarioId) {
 		this.usuarioId = usuarioId;
 		this.saldo = BigDecimal.ZERO.setScale(2); // 0.00, igual ao que o banco devolve
 	}

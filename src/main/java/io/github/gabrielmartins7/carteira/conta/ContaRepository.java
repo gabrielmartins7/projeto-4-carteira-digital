@@ -10,10 +10,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-public interface ContaRepository extends JpaRepository<Conta, Long> {
+public interface ContaRepository extends JpaRepository<ContaDomain, Long> {
 
 	/** Só para CONSULTAR. Não tranca nada, então não use para alterar o saldo. O Spring Data lê o nome do método e monta: {@code SELECT ... FROM conta WHERE usuario_id = ?}. */
-	Optional<Conta> findByUsuarioId(Long usuarioId);
+	Optional<ContaDomain> findByUsuarioId(Long usuarioId);
 
 	/**
 	 * Lê as contas e as TRANCA até o fim da transação. Use sempre que for alterar o saldo.
@@ -34,7 +34,7 @@ public interface ContaRepository extends JpaRepository<Conta, Long> {
 	 * memória o objeto da primeira leitura e devolveria aquele, com o saldo velho.
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("SELECT c FROM Conta c WHERE c.usuarioId IN :usuarios ORDER BY c.usuarioId")
-	List<Conta> trancar(Collection<Long> usuarios);
+	@Query("SELECT c FROM ContaDomain c WHERE c.usuarioId IN :usuarios ORDER BY c.usuarioId")
+	List<ContaDomain> trancar(Collection<Long> usuarios);
 
 }

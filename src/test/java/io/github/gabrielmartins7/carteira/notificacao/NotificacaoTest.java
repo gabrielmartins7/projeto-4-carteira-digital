@@ -13,7 +13,7 @@ import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.ServidorFalso;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
-import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferencia;
+import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
 import io.github.gabrielmartins7.carteira.transferencia.TransferenciaService;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -154,7 +154,7 @@ class NotificacaoTest {
 	}
 
 	private void transferir(String valor, UUID chave) {
-		transferenciaService.transferir(new PedidoDeTransferencia(new BigDecimal(valor), ana, beto), chave);
+		transferenciaService.transferir(new PedidoDeTransferenciaDTO(new BigDecimal(valor), ana, beto), chave);
 	}
 
 	/** O aviso entra na fila antes de transferir() voltar; então, fila vazia e ninguém trabalhando = acabou. */

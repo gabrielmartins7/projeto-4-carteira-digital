@@ -8,11 +8,11 @@ import java.util.Locale;
  * <p>Os dois últimos números de um CPF ou CNPJ são <b>dígitos verificadores</b>: uma conta feita com os
  * anteriores. Eles pegam erro de digitação, mas não provam que o documento existe nem que é da pessoa.
  */
-final class Documento {
+final class DocumentoUtils {
 
 	private static final int TAMANHO_CNPJ = 14;
 
-	private Documento() {
+	private DocumentoUtils() {
 	}
 
 	/** Tira a máscara. Exemplo: {@code "529.982.247-25"} vira {@code "52998224725"}. */

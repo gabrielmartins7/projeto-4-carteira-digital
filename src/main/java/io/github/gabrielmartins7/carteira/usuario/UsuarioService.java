@@ -49,13 +49,13 @@ public class UsuarioService {
 	 * </pre>
 	 * Regra que vale para o projeto todo: <b>transação curta, só com banco dentro</b>.
 	 */
-	public UsuarioDetalhe cadastrar(CadastroDeUsuario cadastro) {
+	public UsuarioDetalheDTO cadastrar(CadastroDeUsuarioDTO cadastro) {
 		String senhaHash = passwordEncoder.encode(cadastro.senha());
 		try {
 			return transactionTemplate.execute(transacao -> {
-				Usuario usuario = usuarioRepository.save(new Usuario(cadastro, senhaHash, clock.instant()));
+				UsuarioDomain usuario = usuarioRepository.save(new UsuarioDomain(cadastro, senhaHash, clock.instant()));
 				contaService.abrir(usuario.getId());
-				return UsuarioDetalhe.de(usuario);
+				return UsuarioDetalheDTO.de(usuario);
 			});
 		}
 		catch (DataIntegrityViolationException erro) {
@@ -73,8 +73,8 @@ public class UsuarioService {
 	}
 
 	@Transactional(readOnly = true)
-	public UsuarioDetalhe buscar(Long id) {
-		return usuarioRepository.findById(id).map(UsuarioDetalhe::de)
+	public UsuarioDetalheDTO buscar(Long id) {
+		return usuarioRepository.findById(id).map(UsuarioDetalheDTO::de)
 				.orElseThrow(() -> new NaoEncontradoException("Nenhum usuário com o id " + id));
 	}
 

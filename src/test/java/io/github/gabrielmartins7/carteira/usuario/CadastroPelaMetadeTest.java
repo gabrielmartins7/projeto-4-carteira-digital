@@ -33,7 +33,7 @@ class CadastroPelaMetadeTest {
 	void seAContaFalharOUsuarioNaoFica() {
 		doThrow(new IllegalStateException("falha simulada")).when(contaService).abrir(any());
 
-		var cadastro = new CadastroDeUsuario(TipoUsuario.COMUM, "Ana", Documentos.cpf(), "ana@exemplo.com", "uma-senha-boa");
+		var cadastro = new CadastroDeUsuarioDTO(TipoUsuarioEnum.COMUM, "Ana", Documentos.cpf(), "ana@exemplo.com", "uma-senha-boa");
 		assertThatThrownBy(() -> usuarioService.cadastrar(cadastro)).hasMessage("falha simulada");
 
 		assertThat(usuarioRepository.count()).isZero();

@@ -12,7 +12,7 @@ import java.util.UUID;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
-import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferencia;
+import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
 import io.github.gabrielmartins7.carteira.transferencia.TransferenciaService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -102,10 +102,10 @@ class ExtratoApiTest {
 		for (int valor = 1; valor <= 5; valor++) {
 			depositar(ana, "" + valor);
 		}
-		Extrato primeira = contaService.extrato(ana, Long.MAX_VALUE, 2);
+		ExtratoDTO primeira = contaService.extrato(ana, Long.MAX_VALUE, 2);
 		depositar(ana, "6");
-		Extrato segunda = contaService.extrato(ana, primeira.proximo(), 2);
-		Extrato terceira = contaService.extrato(ana, segunda.proximo(), 2);
+		ExtratoDTO segunda = contaService.extrato(ana, primeira.proximo(), 2);
+		ExtratoDTO terceira = contaService.extrato(ana, segunda.proximo(), 2);
 
 		assertThat(primeira.lancamentos()).extracting(item -> item.valor().intValue()).containsExactly(5, 4);
 		assertThat(segunda.lancamentos()).extracting(item -> item.valor().intValue()).containsExactly(3, 2);
@@ -141,11 +141,11 @@ class ExtratoApiTest {
 	}
 
 	private void depositar(long usuario, String valor) {
-		contaService.depositar(usuario, new Deposito(new BigDecimal(valor)));
+		contaService.depositar(usuario, new DepositoDTO(new BigDecimal(valor)));
 	}
 
 	private Long transferir(long pagador, long recebedor, String valor) {
-		var pedido = new PedidoDeTransferencia(new BigDecimal(valor), pagador, recebedor);
+		var pedido = new PedidoDeTransferenciaDTO(new BigDecimal(valor), pagador, recebedor);
 		return transferenciaService.transferir(pedido, UUID.randomUUID()).comprovante().id();
 	}
 

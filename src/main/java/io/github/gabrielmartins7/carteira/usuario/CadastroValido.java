@@ -29,30 +29,30 @@ import jakarta.validation.Payload;
 
 	Class<? extends Payload>[] payload() default {};
 
-	class Validador implements ConstraintValidator<CadastroValido, CadastroDeUsuario> {
+	class Validador implements ConstraintValidator<CadastroValido, CadastroDeUsuarioDTO> {
 
 		/** O BCrypt só considera os primeiros 72 BYTES. "a" ocupa 1 byte; "ã" ocupa 2. */
 		private static final int MAXIMO_DE_BYTES_DA_SENHA = 72;
 
 		@Override
-		public boolean isValid(CadastroDeUsuario cadastro, ConstraintValidatorContext contexto) {
+		public boolean isValid(CadastroDeUsuarioDTO cadastro, ConstraintValidatorContext contexto) {
 			contexto.disableDefaultConstraintViolation(); // vamos apontar o campo, e não a classe
 			return documentoValido(cadastro, contexto) & senhaCabe(cadastro, contexto); // & confere os dois sempre
 		}
 
-		private static boolean documentoValido(CadastroDeUsuario cadastro, ConstraintValidatorContext contexto) {
+		private static boolean documentoValido(CadastroDeUsuarioDTO cadastro, ConstraintValidatorContext contexto) {
 			if (cadastro.tipo() == null || cadastro.documento() == null || cadastro.documento().isEmpty()) {
 				return true; // as anotações dos campos já reclamam do que falta
 			}
 			return switch (cadastro.tipo()) {
-				case COMUM -> Documento.cpfValido(cadastro.documento())
+				case COMUM -> DocumentoUtils.cpfValido(cadastro.documento())
 						|| erro(contexto, "documento", "CPF inválido");
-				case LOJISTA -> Documento.cnpjValido(cadastro.documento())
+				case LOJISTA -> DocumentoUtils.cnpjValido(cadastro.documento())
 						|| erro(contexto, "documento", "CNPJ inválido");
 			};
 		}
 
-		private static boolean senhaCabe(CadastroDeUsuario cadastro, ConstraintValidatorContext contexto) {
+		private static boolean senhaCabe(CadastroDeUsuarioDTO cadastro, ConstraintValidatorContext contexto) {
 			return cadastro.senha() == null
 					|| cadastro.senha().getBytes(StandardCharsets.UTF_8).length <= MAXIMO_DE_BYTES_DA_SENHA
 					|| erro(contexto, "senha", "senha longa demais: use até 72 letras sem acento");

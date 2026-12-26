@@ -17,7 +17,7 @@ import io.github.gabrielmartins7.carteira.AoMesmoTempo;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
-import io.github.gabrielmartins7.carteira.conta.Deposito;
+import io.github.gabrielmartins7.carteira.conta.DepositoDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -88,12 +88,12 @@ class IdempotenciaTest {
 	void copiasSimultaneasPagamUmaVezSo() throws Exception {
 		long ana = contasDeTeste.comum("100");
 		long beto = contasDeTeste.comum("0");
-		PedidoDeTransferencia pedido = new PedidoDeTransferencia(new BigDecimal("1"), ana, beto);
+		PedidoDeTransferenciaDTO pedido = new PedidoDeTransferenciaDTO(new BigDecimal("1"), ana, beto);
 		UUID chave = UUID.randomUUID();
 		Set<Long> ids = ConcurrentHashMap.newKeySet(); // conjunto que aceita várias threads
 
 		Callable<Boolean> copia = () -> {
-			ResultadoDaTransferencia resultado = transferenciaService.transferir(pedido, chave);
+			ResultadoDaTransferenciaDTO resultado = transferenciaService.transferir(pedido, chave);
 			ids.add(resultado.comprovante().id());
 			return !resultado.repetida();
 		};
@@ -146,7 +146,7 @@ class IdempotenciaTest {
 		long beto = contasDeTeste.comum("0");
 		String chave = UUID.randomUUID().toString();
 		transferir(chave, "10", ana, beto).andExpect(status().isUnprocessableContent());
-		contaService.depositar(ana, new Deposito(new BigDecimal("10")));
+		contaService.depositar(ana, new DepositoDTO(new BigDecimal("10")));
 		transferir(chave, "10", ana, beto).andExpect(status().isCreated())
 				.andExpect(header().doesNotExist("Idempotent-Replayed"));
 	}

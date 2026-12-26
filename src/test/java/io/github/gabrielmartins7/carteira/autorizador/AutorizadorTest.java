@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
-import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferencia;
+import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
 import io.github.gabrielmartins7.carteira.transferencia.TransferenciaService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,7 +133,7 @@ class AutorizadorTest {
 	/** Cenário: um dia, alguém chama transferir() de dentro de uma transação. Esperado: erro na hora, sem pergunta. */
 	@Test
 	void recusaSerChamadoDentroDeUmaTransacao() {
-		var pedido = new PedidoDeTransferencia(new BigDecimal("10"), ana, beto);
+		var pedido = new PedidoDeTransferenciaDTO(new BigDecimal("10"), ana, beto);
 		assertThatThrownBy(() -> transactionTemplate.execute(
 				transacao -> transferenciaService.transferir(pedido, UUID.randomUUID())))
 				.hasMessageContaining("dentro de uma transação");

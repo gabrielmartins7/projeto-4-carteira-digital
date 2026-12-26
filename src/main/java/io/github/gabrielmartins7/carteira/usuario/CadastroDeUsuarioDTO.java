@@ -15,9 +15,9 @@ import jakarta.validation.constraints.Size;
  * </pre>
  */
 @CadastroValido
-public record CadastroDeUsuario(
+public record CadastroDeUsuarioDTO(
 
-		@NotNull(message = "informe o tipo: COMUM ou LOJISTA") TipoUsuario tipo,
+		@NotNull(message = "informe o tipo: COMUM ou LOJISTA") TipoUsuarioEnum tipo,
 
 		@NotBlank(message = "informe o nome") @Size(max = 120, message = "use até 120 caracteres") String nome,
 
@@ -30,9 +30,9 @@ public record CadastroDeUsuario(
 		@NotBlank(message = "informe a senha") @Size(min = 8, message = "use pelo menos 8 caracteres") String senha) {
 
 	/** Limpa ANTES de validar. Exemplo: {@code " Ana@Exemplo.com "} vira {@code "ana@exemplo.com"}. */
-	public CadastroDeUsuario {
+	public CadastroDeUsuarioDTO {
 		nome = nome == null ? null : nome.strip();
-		documento = documento == null ? null : Documento.limpar(documento);
+		documento = documento == null ? null : DocumentoUtils.limpar(documento);
 		email = email == null ? null : email.strip().toLowerCase(Locale.ROOT);
 		// A senha fica como veio: um espaço no fim pode ser proposital.
 	}
@@ -43,7 +43,7 @@ public record CadastroDeUsuario(
 	 */
 	@Override
 	public String toString() {
-		return "CadastroDeUsuario[tipo=" + tipo + ", dados pessoais e senha ocultos]";
+		return "CadastroDeUsuarioDTO[tipo=" + tipo + ", dados pessoais e senha ocultos]";
 	}
 
 }

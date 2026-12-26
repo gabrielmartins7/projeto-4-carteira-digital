@@ -1,6 +1,6 @@
 package io.github.gabrielmartins7.carteira.notificacao;
 
-import io.github.gabrielmartins7.carteira.transferencia.TransferenciaFeita;
+import io.github.gabrielmartins7.carteira.transferencia.TransferenciaFeitaEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,13 +20,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * "outbox"), assunto do projeto 5.
  */
 @Component
-class AvisoDeRecebimento {
+class AvisoDeRecebimentoListener {
 
-	private static final Logger LOG = LoggerFactory.getLogger(AvisoDeRecebimento.class);
+	private static final Logger LOG = LoggerFactory.getLogger(AvisoDeRecebimentoListener.class);
 
 	private final NotificacaoClient notificacaoClient;
 
-	AvisoDeRecebimento(NotificacaoClient notificacaoClient) {
+	AvisoDeRecebimentoListener(NotificacaoClient notificacaoClient) {
 		this.notificacaoClient = notificacaoClient;
 	}
 
@@ -38,7 +38,7 @@ class AvisoDeRecebimento {
 	 */
 	@Async("avisosExecutor")
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-	public void aoTransferir(TransferenciaFeita evento) {
+	public void aoTransferir(TransferenciaFeitaEvent evento) {
 		try {
 			notificacaoClient.avisar();
 			LOG.info("Aviso da transferência {} enviado", evento.transferenciaId());

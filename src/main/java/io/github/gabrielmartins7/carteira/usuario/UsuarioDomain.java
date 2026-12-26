@@ -9,10 +9,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 /** Uma linha da tabela {@code usuario}. Sem setters: hoje, nada muda depois do cadastro. */
 @Entity
-public class Usuario {
+@Table(name = "usuario")
+public class UsuarioDomain {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,7 +24,7 @@ public class Usuario {
 
 	/** STRING grava 'COMUM'. O padrão (ORDINAL) gravaria 0, e mudar a ordem do enum trocaria todo mundo de tipo. */
 	@Enumerated(EnumType.STRING)
-	private TipoUsuario tipo;
+	private TipoUsuarioEnum tipo;
 
 	private String documento;
 
@@ -33,11 +35,11 @@ public class Usuario {
 	private Instant criadoEm;
 
 	/** Exigido pelo JPA, que cria o objeto vazio e depois preenche. */
-	protected Usuario() {
+	protected UsuarioDomain() {
 	}
 
 	/** Recebe o hash já pronto. A senha de verdade nunca entra na entidade, então não há como gravá-la por engano. */
-	Usuario(CadastroDeUsuario cadastro, String senhaHash, Instant agora) {
+	UsuarioDomain(CadastroDeUsuarioDTO cadastro, String senhaHash, Instant agora) {
 		this.nome = cadastro.nome();
 		this.tipo = cadastro.tipo();
 		this.documento = cadastro.documento();
@@ -54,7 +56,7 @@ public class Usuario {
 		return nome;
 	}
 
-	public TipoUsuario getTipo() {
+	public TipoUsuarioEnum getTipo() {
 		return tipo;
 	}
 

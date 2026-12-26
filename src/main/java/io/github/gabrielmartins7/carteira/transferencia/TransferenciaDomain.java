@@ -9,10 +9,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 /** Uma transferência aceita. Não tem nenhum método que altere: o que aconteceu, aconteceu. */
 @Entity
-public class Transferencia {
+@Table(name = "transferencia")
+public class TransferenciaDomain {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,10 +32,10 @@ public class Transferencia {
 	private UUID chaveIdempotencia;
 
 	/** Exigido pelo JPA. */
-	protected Transferencia() {
+	protected TransferenciaDomain() {
 	}
 
-	Transferencia(PedidoDeTransferencia pedido, UUID chave, Instant agora) {
+	TransferenciaDomain(PedidoDeTransferenciaDTO pedido, UUID chave, Instant agora) {
 		this.chaveIdempotencia = chave;
 		this.pagadorId = pedido.payer();
 		this.recebedorId = pedido.payee();
@@ -46,7 +48,7 @@ public class Transferencia {
 	 *
 	 * <p>{@code compareTo}, e não {@code equals}: 30 e 30.00 são o mesmo dinheiro.
 	 */
-	boolean corresponde(PedidoDeTransferencia pedido) {
+	boolean corresponde(PedidoDeTransferenciaDTO pedido) {
 		return recebedorId.equals(pedido.payee()) && valor.compareTo(pedido.value()) == 0;
 	}
 

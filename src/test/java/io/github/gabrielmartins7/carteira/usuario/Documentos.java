@@ -17,8 +17,8 @@ public final class Documentos {
 	}
 
 	private static String comDigitos(String base, int maiorPeso) {
-		String comUm = base + Documento.digito(base, maiorPeso);
-		return comUm + Documento.digito(comUm, maiorPeso);
+		String comUm = base + DocumentoUtils.digito(base, maiorPeso);
+		return comUm + DocumentoUtils.digito(comUm, maiorPeso);
 	}
 
 }

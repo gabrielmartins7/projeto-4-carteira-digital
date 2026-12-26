@@ -14,7 +14,7 @@ import io.github.gabrielmartins7.carteira.AoMesmoTempo;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
-import io.github.gabrielmartins7.carteira.conta.Deposito;
+import io.github.gabrielmartins7.carteira.conta.DepositoDTO;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +50,7 @@ class TransferenciasSimultaneasTest {
 		List<Long> pessoas = contasDeTeste.comuns(PEDIDOS, "0");
 
 		int aceitas = aoMesmoTempo(pessoas.stream()
-				.map(pessoa -> new PedidoDeTransferencia(new BigDecimal("100"), ana, pessoa)).toList());
+				.map(pessoa -> new PedidoDeTransferenciaDTO(new BigDecimal("100"), ana, pessoa)).toList());
 
 		BigDecimal recebido = pessoas.stream().map(contasDeTeste::saldo).reduce(BigDecimal.ZERO, BigDecimal::add);
 		assertSoftly(confere -> { // "soft" = confere tudo e mostra todas as falhas, em vez de parar na primeira
@@ -71,7 +71,7 @@ class TransferenciasSimultaneasTest {
 		List<Long> clientes = contasDeTeste.comuns(PEDIDOS, "1");
 
 		int aceitas = aoMesmoTempo(clientes.stream()
-				.map(cliente -> new PedidoDeTransferencia(new BigDecimal("1"), cliente, loja)).toList());
+				.map(cliente -> new PedidoDeTransferenciaDTO(new BigDecimal("1"), cliente, loja)).toList());
 
 		assertSoftly(confere -> {
 			confere.assertThat(aceitas).as("transferências aceitas").isEqualTo(PEDIDOS);
@@ -89,10 +89,10 @@ class TransferenciasSimultaneasTest {
 	void pagamentosCruzadosNaoSeTravam() throws Exception {
 		long ana = contasDeTeste.comum("100");
 		long beto = contasDeTeste.comum("100");
-		List<PedidoDeTransferencia> pedidos = new ArrayList<>();
+		List<PedidoDeTransferenciaDTO> pedidos = new ArrayList<>();
 		for (int i = 0; i < PEDIDOS / 2; i++) {
-			pedidos.add(new PedidoDeTransferencia(new BigDecimal("1"), ana, beto));
-			pedidos.add(new PedidoDeTransferencia(new BigDecimal("1"), beto, ana));
+			pedidos.add(new PedidoDeTransferenciaDTO(new BigDecimal("1"), ana, beto));
+			pedidos.add(new PedidoDeTransferenciaDTO(new BigDecimal("1"), beto, ana));
 		}
 
 		assertThat(aoMesmoTempo(pedidos)).isEqualTo(PEDIDOS);
@@ -106,7 +106,7 @@ class TransferenciasSimultaneasTest {
 	void nenhumDepositoSePerde() throws Exception {
 		long ana = contasDeTeste.comum("0");
 		Callable<Boolean> deposito = () -> {
-			contaService.depositar(ana, new Deposito(new BigDecimal("1")));
+			contaService.depositar(ana, new DepositoDTO(new BigDecimal("1")));
 			return true;
 		};
 		AoMesmoTempo.contarAceitas(Collections.nCopies(PEDIDOS, deposito));
@@ -115,7 +115,7 @@ class TransferenciasSimultaneasTest {
 	}
 
 	/** Dispara todos os pedidos juntos e devolve quantos foram aceitos. */
-	private int aoMesmoTempo(List<PedidoDeTransferencia> pedidos) throws Exception {
+	private int aoMesmoTempo(List<PedidoDeTransferenciaDTO> pedidos) throws Exception {
 		return AoMesmoTempo.contarAceitas(pedidos.stream().<Callable<Boolean>>map(pedido -> () -> {
 			try {
 				transferenciaService.transferir(pedido, UUID.randomUUID()); // chave nova: outro pagamento
