@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -106,12 +107,14 @@ class TransferirApiTest {
 	}
 
 	private ResultActions transferir(String valor, long pagador, long recebedor) throws Exception {
-		return mockMvc.perform(post("/transfer").header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("""
+		return mockMvc.perform(post("/transfer").with(Logado.como(pagador))
+				.header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content("""
 				{ "value": %s, "payer": %d, "payee": %d }""".formatted(valor, pagador, recebedor)));
 	}
 
 	private ResultActions depositar(String valor, long usuario) throws Exception {
-		return mockMvc.perform(post("/usuarios/" + usuario + "/depositos").contentType(MediaType.APPLICATION_JSON)
+		return mockMvc.perform(post("/usuarios/" + usuario + "/depositos").with(Logado.como(usuario))
+				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"valor\": " + valor + " }"));
 	}
 

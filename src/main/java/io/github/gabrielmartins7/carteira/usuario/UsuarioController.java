@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * ATENÇÃO: ainda não há login. Qualquer um vê o saldo de qualquer um, e isso só pode ficar assim porque a
- * API roda na sua máquina, com dados fictícios. A etapa 9 resolve.
+ * Cadastrar é público. Todo o resto exige o token do próprio dono do {@code {id}}. Quem confere é o
+ * {@code SegurancaConfig}, pela URL, antes de chegar aqui: um método novo com {@code /{id}} já nasce protegido.
  */
 @RestController
 @RequestMapping("/usuarios")

@@ -19,6 +19,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,8 +63,9 @@ class CadastrarUsuarioApiTest {
 				.andExpect(content().string(not(containsString("senha"))))
 				.andReturn().getResponse().getHeader("Location");
 
-		mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email));
-		mockMvc.perform(get(location + "/conta"))
+		long id = Long.parseLong(location.substring("/usuarios/".length()));
+		mockMvc.perform(get(location).with(Logado.como(id))).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email));
+		mockMvc.perform(get(location + "/conta").with(Logado.como(id)))
 				.andExpect(status().isOk())
 				.andExpect(content().string(containsString("\"saldo\":0.00")));
 	}
@@ -169,12 +171,13 @@ class CadastrarUsuarioApiTest {
 		assertThat(respostas).filteredOn(codigo -> codigo == 409).hasSize(9);
 	}
 
+	/** Cenário: um token válido de um usuário que não existe mais. */
 	@Test
 	void usuarioQueNaoExiste() throws Exception {
-		mockMvc.perform(get("/usuarios/999999")).andExpect(status().isNotFound())
+		mockMvc.perform(get("/usuarios/999999").with(Logado.como(999999))).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.detail").value("Nenhum usuário com o id 999999"));
-		mockMvc.perform(get("/usuarios/999999/conta")).andExpect(status().isNotFound());
-		mockMvc.perform(get("/usuarios/abc")).andExpect(status().isBadRequest());
+		mockMvc.perform(get("/usuarios/999999/conta").with(Logado.como(999999))).andExpect(status().isNotFound());
+		mockMvc.perform(get("/usuarios/abc").with(Logado.como(1))).andExpect(status().isForbidden());
 	}
 
 	/** Cenário: um UPDATE direto no banco, como faria um bug ou um script. Esperado: o banco recusa. */

@@ -2,7 +2,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, em construção, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Flyway, Resilience4j e Testcontainers.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, Spring Security, Flyway, Resilience4j e Testcontainers.
 
 ## O que a carteira precisa garantir
 
@@ -10,8 +10,9 @@ API de transferências entre usuários e lojistas, sem perder nem duplicar dinhe
 2. Nenhum saldo fica negativo, nem com 200 transferências ao mesmo tempo.
 3. Repetir a mesma requisição não transfere duas vezes.
 4. Se o autorizador externo cair, o erro é claro e nada é alterado.
+5. Só o dono vê e usa a própria conta.
 
-As quatro já valem, com testes para cada uma.
+As cinco já valem, com testes para cada uma.
 
 ## Como o dinheiro não se perde
 
@@ -45,6 +46,17 @@ Depois do `COMMIT`, a API avisa quem recebeu pelo [serviço do desafio](https://
 
 Limite conhecido: a fila está na memória, e um desligamento à força perde os avisos que estavam nela.
 
+## O login
+
+`POST /login` troca e-mail e senha por um token (JWT assinado com HS256), que vale 30 minutos e vai no header `Authorization: Bearer ...` dos outros pedidos. O token só leva o id do usuário.
+
+- **Só o dono:** o id da URL, ou o `payer` da transferência, precisa ser o do token. Senão, `403`, exista ou não a outra conta.
+- **Fechado por padrão:** só cadastro, login e `/actuator/health` são públicos.
+- **Login errado não dá pistas:** e-mail inexistente e senha errada têm a mesma resposta e levam o mesmo tempo.
+- **Segredo:** vem da variável `CARTEIRA_TOKEN_SEGREDO` (32 bytes ou mais, em Base64; gere com `openssl rand -base64 32`). Sem ela, a API sorteia um ao subir, e os tokens antigos param de valer a cada reinício.
+
+Limites conhecidos: não dá para cancelar um token antes de ele vencer, e não há limite de tentativas de login.
+
 ## O extrato
 
 Cada mudança de saldo grava uma linha em `lancamento`. Uma transferência grava duas, `-30.00` e `+30.00`, que somam zero (partidas dobradas). O banco recusa `UPDATE` e `DELETE` nessas linhas: um erro se corrige com outra transferência, e as duas ficam no histórico.
@@ -69,19 +81,25 @@ A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. 
 
 | Chamada | Resposta |
 |---|---|
+| `POST /login` | `200` com o token; `400`; `401` se o e-mail ou a senha estão errados |
 | `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
-| `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido; `404` |
-| `GET /usuarios/{id}/conta` | `200` com o saldo; `404` |
-| `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400`; `404` |
-| `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `404`; `503` |
+| `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido |
+| `GET /usuarios/{id}/conta` | `200` com o saldo |
+| `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400` |
+| `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `503` |
 | `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra ou o autorizador não deixa; `503` se a conta ficou ocupada ou o autorizador não respondeu |
+
+Fora `POST /login` e `POST /usuarios`, todas exigem o token: sem ele, `401`; com o de outra pessoa, `403`.
 
 O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo, usuário que não existe e chave reaproveitada em outro pagamento.
 
 O header `Idempotency-Key` é obrigatório: um UUID novo por pagamento, repetido em cada nova tentativa. A repetição devolve o comprovante original, com `Idempotent-Replayed: true`, e não move dinheiro. Um pedido recusado não gasta a chave. O depósito, que aqui só simula a entrada de dinheiro, ainda não tem essa proteção.
 
 ```bash
+curl -X POST localhost:8080/login -H "Content-Type: application/json" --data "@exemplos/login.json"
+
 curl -i -X POST localhost:8080/transfer -H "Content-Type: application/json" \
+  -H "Authorization: Bearer COLE_O_TOKEN_AQUI" \
   -H "Idempotency-Key: 7c9e6679-7425-40de-944b-e07fc1f90ae7" --data "@exemplos/transferencia.json"
 ```
 
@@ -91,7 +109,11 @@ O tipo `COMUM` usa CPF, e o `LOJISTA` usa CNPJ, no formato antigo ou no novo, co
 curl -i -X POST localhost:8080/usuarios -H "Content-Type: application/json" --data "@exemplos/usuario-comum.json"
 ```
 
-No PowerShell, use `curl.exe`. Ainda não há login: não publique esta API.
+No PowerShell, use `curl.exe`. O depósito é uma simulação, sem dinheiro de verdade por trás: não publique esta API.
+
+## Organização do código
+
+Uma pasta por assunto (`conta`, `transferencia`, `usuario`, `login`...), e o nome da classe diz o papel dela: `Controller`, `Service`, `Repository`, `Domain` (tabela), `DTO` (entrada e saída da API), `Enum`, `Client` (chama outro sistema), `Listener` (reage a um evento), `Handler` e `Config`.
 
 ## Testes
 

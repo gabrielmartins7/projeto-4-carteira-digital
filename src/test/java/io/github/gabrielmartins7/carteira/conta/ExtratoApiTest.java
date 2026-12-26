@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
 import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
@@ -55,7 +56,7 @@ class ExtratoApiTest {
 		depositar(ana, "100");
 		transferir(ana, beto, "30");
 
-		mockMvc.perform(get("/usuarios/" + ana + "/extrato")).andExpect(status().isOk())
+		mockMvc.perform(get("/usuarios/" + ana + "/extrato").with(Logado.como(ana))).andExpect(status().isOk())
 				.andExpect(jsonPath("$.lancamentos.length()").value(2))
 				.andExpect(jsonPath("$.lancamentos[0].tipo").value("TRANSFERENCIA_ENVIADA"))
 				.andExpect(jsonPath("$.lancamentos[0].valor").value(-30.0))
@@ -65,7 +66,7 @@ class ExtratoApiTest {
 				.andExpect(jsonPath("$.lancamentos[1].saldoDepois").value(100.0))
 				.andExpect(jsonPath("$.lancamentos[1].pessoa").isEmpty())
 				.andExpect(jsonPath("$.proximo").isEmpty());
-		mockMvc.perform(get("/usuarios/" + beto + "/extrato"))
+		mockMvc.perform(get("/usuarios/" + beto + "/extrato").with(Logado.como(beto)))
 				.andExpect(jsonPath("$.lancamentos.length()").value(1))
 				.andExpect(jsonPath("$.lancamentos[0].tipo").value("TRANSFERENCIA_RECEBIDA"))
 				.andExpect(jsonPath("$.lancamentos[0].valor").value(30.0))
@@ -115,11 +116,12 @@ class ExtratoApiTest {
 
 	@Test
 	void pedidosInvalidos() throws Exception {
-		mockMvc.perform(get("/usuarios/999999/extrato")).andExpect(status().isNotFound());
-		String extrato = "/usuarios/" + contasDeTeste.comum("0") + "/extrato";
-		mockMvc.perform(get(extrato)).andExpect(status().isOk()).andExpect(jsonPath("$.lancamentos").isEmpty());
+		mockMvc.perform(get("/usuarios/999999/extrato").with(Logado.como(999999))).andExpect(status().isNotFound());
+		long ana = contasDeTeste.comum("0");
+		String extrato = "/usuarios/" + ana + "/extrato";
+		mockMvc.perform(get(extrato).with(Logado.como(ana))).andExpect(status().isOk()).andExpect(jsonPath("$.lancamentos").isEmpty());
 		for (String errado : new String[] {"tamanho=0", "tamanho=101", "tamanho=abc", "antesDe=abc"}) {
-			mockMvc.perform(get(extrato + "?" + errado)).andExpect(status().isBadRequest());
+			mockMvc.perform(get(extrato + "?" + errado).with(Logado.como(ana))).andExpect(status().isBadRequest());
 		}
 	}
 

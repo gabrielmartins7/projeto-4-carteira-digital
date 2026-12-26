@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
 import io.github.gabrielmartins7.carteira.transferencia.TransferenciaService;
@@ -181,7 +182,7 @@ class AutorizadorTest {
 	}
 
 	private ResultActions transferir() throws Exception {
-		return mockMvc.perform(post("/transfer").header("Idempotency-Key", chave)
+		return mockMvc.perform(post("/transfer").with(Logado.como(ana)).header("Idempotency-Key", chave)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"value\": 10, \"payer\": %d, \"payee\": %d }".formatted(ana, beto)));
 	}

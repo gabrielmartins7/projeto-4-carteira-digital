@@ -14,6 +14,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -61,6 +64,29 @@ class ErroHandler {
 	@ExceptionHandler(MissingRequestHeaderException.class)
 	ProblemDetail semHeader(MissingRequestHeaderException erro) {
 		return problema(HttpStatus.BAD_REQUEST, "Dados inválidos", Map.of(erro.getHeaderName(), "header obrigatório"));
+	}
+
+	/** O login falhou. Não diz se foi o e-mail ou a senha, de propósito: veja {@code LoginService}. */
+	@ExceptionHandler(BadCredentialsException.class)
+	ProblemDetail loginErrado(BadCredentialsException erro) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos");
+	}
+
+	/**
+	 * 401 Unauthorized: não sabemos quem é. Faltou o token, ele venceu ou foi adulterado. Não dizemos qual dos três:
+	 * ajudaria quem está tentando falsificar um. O header diz como se identificar, e o padrão HTTP o exige.
+	 */
+	@ExceptionHandler(AuthenticationException.class)
+	ResponseEntity<ProblemDetail> semLogin(AuthenticationException erro) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+						"Token ausente, vencido ou inválido. Entre em POST /login"));
+	}
+
+	/** 403 Forbidden: sabemos quem é, e essa pessoa não pode. Entrar de novo não adianta. */
+	@ExceptionHandler(AccessDeniedException.class)
+	ProblemDetail semPermissao(AccessDeniedException erro) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Você só pode usar a sua própria conta");
 	}
 
 	@ExceptionHandler(NaoEncontradoException.class)

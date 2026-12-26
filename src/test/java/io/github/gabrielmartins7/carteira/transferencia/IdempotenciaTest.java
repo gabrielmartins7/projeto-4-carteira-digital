@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.gabrielmartins7.carteira.AoMesmoTempo;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.conta.ContaService;
 import io.github.gabrielmartins7.carteira.conta.DepositoDTO;
@@ -155,7 +156,8 @@ class IdempotenciaTest {
 	void semChaveOuComChaveInvalidaE400() throws Exception {
 		long ana = contasDeTeste.comum("10");
 		long beto = contasDeTeste.comum("0");
-		mockMvc.perform(post("/transfer").contentType(MediaType.APPLICATION_JSON).content(corpo("1", ana, beto)))
+		mockMvc.perform(post("/transfer").with(Logado.como(ana)).contentType(MediaType.APPLICATION_JSON)
+				.content(corpo("1", ana, beto)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.erros['Idempotency-Key']").value("header obrigatório"));
 		transferir("abc", "1", ana, beto).andExpect(status().isBadRequest());
@@ -163,7 +165,7 @@ class IdempotenciaTest {
 	}
 
 	private ResultActions transferir(String chave, String valor, long pagador, long recebedor) throws Exception {
-		return mockMvc.perform(post("/transfer").header("Idempotency-Key", chave)
+		return mockMvc.perform(post("/transfer").with(Logado.como(pagador)).header("Idempotency-Key", chave)
 				.contentType(MediaType.APPLICATION_JSON).content(corpo(valor, pagador, recebedor)));
 	}
 

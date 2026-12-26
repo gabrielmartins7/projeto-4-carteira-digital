@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.gabrielmartins7.carteira.AoMesmoTempo;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
+import io.github.gabrielmartins7.carteira.Logado;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +85,7 @@ class TravasTest {
 			try {
 				// Em outra thread: na mesma, o pedido entraria nesta transação e não esperaria por si próprio.
 				AoMesmoTempo.contarAceitas(List.of(() -> {
-					mockMvc.perform(post("/transfer").header("Idempotency-Key", UUID.randomUUID())
+					mockMvc.perform(post("/transfer").with(Logado.como(ana)).header("Idempotency-Key", UUID.randomUUID())
 							.contentType(MediaType.APPLICATION_JSON).content("""
 							{ "value": 10, "payer": %d, "payee": %d }""".formatted(ana, beto)))
 							.andExpect(status().isServiceUnavailable())
