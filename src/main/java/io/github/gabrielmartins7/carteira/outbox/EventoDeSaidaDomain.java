@@ -44,6 +44,11 @@ public class EventoDeSaidaDomain {
 		this.criadoEm = agora;
 	}
 
+	/** Só chame depois da confirmação do RabbitMQ: marcado, este evento nunca mais é enviado. */
+	void marcarPublicado(Instant quando) {
+		this.publicadoEm = quando;
+	}
+
 	public Long getId() {
 		return id;
 	}
