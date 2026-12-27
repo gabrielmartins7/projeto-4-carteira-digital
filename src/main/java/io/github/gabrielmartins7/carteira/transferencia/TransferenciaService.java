@@ -15,7 +15,6 @@ import io.github.gabrielmartins7.carteira.usuario.TipoUsuarioEnum;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioDomain;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,14 +37,12 @@ public class TransferenciaService {
 
 	private final OutboxService outboxService;
 
-	private final ApplicationEventPublisher applicationEventPublisher;
-
 	private final Clock clock;
 
 	TransferenciaService(UsuarioRepository usuarioRepository, ContaRepository contaRepository,
 			ContaService contaService, TransferenciaRepository transferenciaRepository,
 			AutorizadorClient autorizadorClient, TransactionTemplate transactionTemplate,
-			OutboxService outboxService, ApplicationEventPublisher applicationEventPublisher, Clock clock) {
+			OutboxService outboxService, Clock clock) {
 		this.usuarioRepository = usuarioRepository;
 		this.contaRepository = contaRepository;
 		this.contaService = contaService;
@@ -53,7 +50,6 @@ public class TransferenciaService {
 		this.autorizadorClient = autorizadorClient;
 		this.transactionTemplate = transactionTemplate;
 		this.outboxService = outboxService;
-		this.applicationEventPublisher = applicationEventPublisher;
 		this.clock = clock;
 	}
 
@@ -151,11 +147,9 @@ public class TransferenciaService {
 		TransferenciaDomain transferencia = transferenciaRepository.save(new TransferenciaDomain(pedido, chave, clock.instant()));
 		contaService.mover(origem, destino, transferencia.getValor(), transferencia.getId());
 		// Na MESMA transação do dinheiro: ou ficam os dois, ou nenhum. É o que impede o aviso de se perder.
+		// A carteira só conta o que aconteceu. Quem avisa a pessoa é o serviço de notificações (projeto 5).
 		TransferenciaFeitaMensagemDTO mensagem = TransferenciaFeitaMensagemDTO.de(transferencia);
 		outboxService.gravar(mensagem.eventoId(), TransferenciaFeitaMensagemDTO.TIPO, mensagem);
-		// O caminho antigo, com a fila na memória. Sai quando o serviço de notificações assumir os avisos.
-		// Anuncia. Quem escuta (AvisoDeRecebimentoListener) só é chamado depois do COMMIT, e em outra thread.
-		applicationEventPublisher.publishEvent(new TransferenciaFeitaEvent(transferencia.getId()));
 		return new ResultadoDaTransferenciaDTO(ComprovanteDTO.de(transferencia), false);
 	}
 

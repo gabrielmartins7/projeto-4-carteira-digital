@@ -41,6 +41,8 @@ Durante a carga, os clientes simulados também erram e abusam:
 
 ## O que a carga encontrou
 
+> Medido em 26/12/2026, quando a carteira ainda enviava os avisos. Hoje quem envia é o [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas), e os dois itens abaixo ficaram no passado.
+
 - **Um defeito, corrigido.** A fila de avisos enchia, e cada aviso descartado escrevia 24 KB de erro: 49 MB de log em 25 segundos. Agora é uma linha.
 - **Um limite, mantido.** A 200 pagamentos por segundo, cerca de 9 em cada 10 avisos são descartados: são 4 threads, e cada aviso que falha ocupa uma delas enquanto espera para tentar de novo. O dinheiro não é afetado. A solução é uma fila de verdade, fora da memória da API.
 

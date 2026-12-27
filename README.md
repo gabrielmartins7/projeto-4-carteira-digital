@@ -4,7 +4,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Spring Security, Flyway, Resilience4j, Testcontainers e k6.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Spring Security, Flyway, Testcontainers e k6.
 
 ## O que a carteira precisa garantir
 
@@ -45,18 +45,11 @@ A pergunta é feita fora da transação, sem conta trancada nem conexão ocupada
 
 ## O aviso a quem recebeu
 
-Depois do `COMMIT`, a API avisa quem recebeu pelo [serviço do desafio](https://util.devi.tools/api/v1/notify), que falha de propósito em boa parte das chamadas. O aviso roda em segundo plano: quem paga não espera por ele, e um aviso perdido não desfaz a transferência.
-
-- **Novas tentativas:** até 4, com espera crescente, para a falha passageira.
-- **Disjuntor** (*circuit breaker*, com Resilience4j): após 10 falhas seguidas, para de chamar por 10 segundos. O estado aparece em `/actuator/health`.
-
-Limites conhecidos: a fila está na memória, e um desligamento à força perde os avisos que estavam nela. Com centenas de pagamentos por segundo ela enche, e os avisos novos são descartados. O outbox, abaixo, existe para acabar com isso.
-
-## O outbox
+A carteira não avisa ninguém: ela publica o evento `transferencia.feita`, e o [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas) cuida do resto.
 
 Gravar o dinheiro e avisar outro sistema são duas operações, e a API pode cair entre elas. Por isso, cada transferência grava um evento em `evento_de_saida` **na mesma transação** do dinheiro: ou ficam os dois, ou nenhum.
 
-A cada segundo, o publicador lê os pendentes e envia ao RabbitMQ, de onde o [serviço de notificações](https://github.com/gabrielmartins7/projeto-5-notificacoes-filas) os recebe.
+A cada segundo, o publicador lê os pendentes e envia ao RabbitMQ, de onde o serviço de notificações os recebe.
 
 - **Só marca como enviado o que foi confirmado:** o RabbitMQ precisa responder que guardou a mensagem **e** que achou uma fila para ela.
 - **RabbitMQ fora não atrapalha:** a carteira continua pagando, e os eventos esperam no banco.
@@ -141,7 +134,7 @@ No PowerShell, use `curl.exe`. O depósito é uma simulação, sem dinheiro de v
 
 ## Organização do código
 
-Uma pasta por assunto (`conta`, `transferencia`, `usuario`, `login`, `outbox`...), e o nome da classe diz o papel dela: `Controller`, `Service`, `Repository`, `Domain` (tabela), `DTO` (entrada e saída da API), `Enum`, `Client` (chama outro sistema), `Listener` (reage a um evento), `Handler` e `Config`.
+Uma pasta por assunto (`conta`, `transferencia`, `usuario`, `login`, `outbox`...), e o nome da classe diz o papel dela: `Controller`, `Service`, `Repository`, `Domain` (tabela), `DTO` (entrada e saída da API), `Enum`, `Client` (chama outro sistema), `Handler` e `Config`.
 
 ## Testes
 
