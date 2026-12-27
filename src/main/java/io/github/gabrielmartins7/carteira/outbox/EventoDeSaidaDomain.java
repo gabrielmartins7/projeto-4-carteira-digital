@@ -31,6 +31,9 @@ public class EventoDeSaidaDomain {
 	/** O número do pedido HTTP que gerou o evento. Pode ser nulo. O porquê está na V6. */
 	private UUID rastreioId;
 
+	/** De quem é o evento. No Kafka, decide a partição. O porquê está na V8. */
+	private String chave;
+
 	private Instant criadoEm;
 
 	/** Nulo = ainda não foi enviado. */
@@ -40,15 +43,16 @@ public class EventoDeSaidaDomain {
 	protected EventoDeSaidaDomain() {
 	}
 
-	EventoDeSaidaDomain(UUID eventoId, String tipo, String conteudo, UUID rastreioId, Instant agora) {
+	EventoDeSaidaDomain(UUID eventoId, String tipo, String chave, String conteudo, UUID rastreioId, Instant agora) {
 		this.eventoId = eventoId;
 		this.tipo = tipo;
+		this.chave = chave;
 		this.conteudo = conteudo;
 		this.rastreioId = rastreioId;
 		this.criadoEm = agora;
 	}
 
-	/** Só chame depois da confirmação do RabbitMQ: marcado, este evento nunca mais é enviado. */
+	/** Só chame depois da confirmação de quem recebeu (RabbitMQ ou Kafka): marcado, este evento nunca mais é enviado. */
 	void marcarPublicado(Instant quando) {
 		this.publicadoEm = quando;
 	}
@@ -63,6 +67,10 @@ public class EventoDeSaidaDomain {
 
 	public String getTipo() {
 		return tipo;
+	}
+
+	public String getChave() {
+		return chave;
 	}
 
 	public String getConteudo() {

@@ -159,7 +159,8 @@ public class TransferenciaService {
 		// Na MESMA transação do dinheiro: ou ficam os dois, ou nenhum. É o que impede o aviso de se perder.
 		// A carteira só conta o que aconteceu. Quem avisa a pessoa é o serviço de notificações (projeto 5).
 		TransferenciaFeitaMensagemDTO mensagem = TransferenciaFeitaMensagemDTO.de(transferencia);
-		outboxService.gravar(mensagem.eventoId(), TransferenciaFeitaMensagemDTO.TIPO, mensagem);
+		outboxService.gravar(mensagem.eventoId(), TransferenciaFeitaMensagemDTO.TIPO,
+				mensagem.recebedorId().toString(), mensagem);
 		return new ResultadoDaTransferenciaDTO(ComprovanteDTO.de(transferencia), false);
 	}
 

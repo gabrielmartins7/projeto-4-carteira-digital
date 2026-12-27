@@ -4,7 +4,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Spring Security, Flyway, Testcontainers e k6.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Kafka, Spring Security, Flyway, Testcontainers e k6.
 
 ## O que a carteira precisa garantir
 
@@ -49,12 +49,13 @@ A carteira não avisa ninguém: ela publica o evento `transferencia.feita`, e o 
 
 Gravar o dinheiro e avisar outro sistema são duas operações, e a API pode cair entre elas. Por isso, cada transferência grava um evento em `evento_de_saida` **na mesma transação** do dinheiro: ou ficam os dois, ou nenhum.
 
-A cada segundo, o publicador lê os pendentes e envia ao RabbitMQ, de onde o serviço de notificações os recebe.
+A cada segundo, o publicador lê os pendentes e envia ao **RabbitMQ** ou ao **Kafka**, de onde o serviço de notificações os recebe. Quem escolhe é `carteira.outbox.broker` (`rabbitmq`, o padrão, ou `kafka`), ou a variável `CARTEIRA_OUTBOX_BROKER`. Trocar não perde nada: o que ainda não saiu está no banco.
 
-- **Só marca como enviado o que foi confirmado:** o RabbitMQ precisa responder que guardou a mensagem **e** que achou uma fila para ela.
-- **RabbitMQ fora não atrapalha:** a carteira continua pagando, e os eventos esperam no banco.
+- **Só marca como enviado o que foi confirmado:** o RabbitMQ precisa responder que guardou a mensagem **e** que achou uma fila para ela; o Kafka, que todas as cópias em dia a têm (`acks=all`).
+- **Broker fora não atrapalha:** a carteira continua pagando, e os eventos esperam no banco.
 - **Mais de uma cópia da API:** `FOR UPDATE SKIP LOCKED` faz cada uma pegar eventos diferentes.
 - **Pelo menos uma vez:** se a API cair entre a confirmação e o `COMMIT`, o evento é enviado de novo. Quem recebe deve ignorar o `eventoId` repetido.
+- **Ordem, no Kafka:** a chave é o id de quem recebeu, e os eventos da mesma pessoa vão para a mesma partição, em ordem.
 - **Limpeza:** enviados há mais de 7 dias são apagados, às 3h.
 
 ### O contrato do evento
@@ -67,9 +68,9 @@ O formato está em [`exemplos/eventos/transferencia-feita-v1.json`](exemplos/eve
 
 ### O rastreio
 
-Cada pedido HTTP ganha um número, devolvido no header `X-Rastreio-Id` e escrito em cada linha do log. Ele vai com o evento, no `correlation_id` da mensagem, e o serviço de notificações o escreve nos logs dele. Uma busca pelo número mostra a história nos dois serviços.
+Cada pedido HTTP ganha um número, devolvido no header `X-Rastreio-Id` e escrito em cada linha do log. Ele vai com o evento, no `correlation_id` da mensagem (no Kafka, no header `rastreioId`), e o serviço de notificações o escreve nos logs dele. Uma busca pelo número mostra a história nos dois serviços.
 
-Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garantida; e um lote inteiro (100) de eventos sem fila seguraria os seguintes.
+Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garantida, nem quando um envio falha e é repetido depois; e um lote inteiro (100) de eventos sem fila seguraria os seguintes.
 
 ## O login
 
