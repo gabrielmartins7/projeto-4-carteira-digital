@@ -26,6 +26,10 @@ public class UsuarioDomain {
 	@Enumerated(EnumType.STRING)
 	private TipoUsuarioEnum tipo;
 
+	/** Todo cadastro nasce USUARIO. Não há como pedir outro pela API: veja a V7. */
+	@Enumerated(EnumType.STRING)
+	private PapelEnum papel = PapelEnum.USUARIO;
+
 	private String documento;
 
 	private String email;
@@ -58,6 +62,10 @@ public class UsuarioDomain {
 
 	public TipoUsuarioEnum getTipo() {
 		return tipo;
+	}
+
+	public PapelEnum getPapel() {
+		return papel;
 	}
 
 	public String getDocumento() {

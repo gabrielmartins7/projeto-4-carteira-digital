@@ -42,9 +42,9 @@ class SegurancaConfig {
 						// Vale a PRIMEIRA regra que casar, de cima para baixo.
 						// Quando algo dá 500, o Tomcat faz um pedido interno a /error. Sem esta linha, ele viraria 401.
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-						// Só estes três são públicos: ninguém tem token antes de se cadastrar e entrar.
+						// Só estes são públicos: ninguém tem token antes de se cadastrar e entrar.
 						.requestMatchers(HttpMethod.POST, "/usuarios", "/login").permitAll()
-						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						.requestMatchers(HttpMethod.GET, "/actuator/health", "/.well-known/jwks.json").permitAll()
 						.requestMatchers("/usuarios/{id}/**").access(soODono())
 						// Todo o resto exige login. Um endpoint novo nasce fechado: esquecer não abre nada.
 						.anyRequest().authenticated())

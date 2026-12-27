@@ -15,9 +15,14 @@ import java.util.UUID;
 
 import javax.crypto.spec.SecretKeySpec;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
+import io.github.gabrielmartins7.carteira.usuario.Documentos;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,11 +35,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.JwsAlgorithm;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -60,6 +69,9 @@ class LoginApiTest {
 
 	@Autowired
 	private JwtEncoder jwtEncoder;
+
+	@Autowired
+	private RSAKey chaveDoToken;
 
 	@Autowired
 	private JsonMapper jsonMapper;
@@ -146,7 +158,7 @@ class LoginApiTest {
 		recusaToken(base64("{\"alg\":\"none\"}") + "." + base64(trocado) + ".");
 	}
 
-	/** Cenário: tokens bem formados, mas vencido, de outro emissor ou assinado com outro segredo. */
+	/** Cenário: tokens bem formados, mas vencido, de outro emissor ou assinado com outra chave. */
 	@Test
 	void tokenVencidoOuDeOutroLugarNaoVale() throws Exception {
 		Instant agora = Instant.now();
@@ -154,18 +166,57 @@ class LoginApiTest {
 		// 2 minutos vencido: passa da tolerância de 60 segundos.
 		recusaToken(assinar(jwtEncoder, TokenConfig.EMISSOR, agora.minusSeconds(600), agora.minusSeconds(120)));
 		recusaToken(assinar(jwtEncoder, "outro-sistema", agora, agora.plusSeconds(60)));
-		JwtEncoder outroSegredo = new NimbusJwtEncoder(
-				new ImmutableSecret<>(new SecretKeySpec(new byte[32], "HmacSHA256")));
-		recusaToken(assinar(outroSegredo, TokenConfig.EMISSOR, agora, agora.plusSeconds(60)));
+		JwtEncoder outraChave = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(new RSAKeyGenerator(2048).generate())));
+		recusaToken(assinar(outraChave, TokenConfig.EMISSOR, agora, agora.plusSeconds(60)));
+		// A chave pública, que qualquer um baixa, usada como se fosse um segredo HS256.
+		JwtEncoder publicaComoSegredo = new NimbusJwtEncoder(new ImmutableSecret<>(
+				new SecretKeySpec(chaveDoToken.toRSAPublicKey().getEncoded(), "HmacSHA256")));
+		recusaToken(assinar(publicaComoSegredo, MacAlgorithm.HS256, TokenConfig.EMISSOR, agora, agora.plusSeconds(60)));
 		recusaToken("isto-nao-e-um-token");
 	}
 
-	/** O conteúdo do token é legível por qualquer um. Esperado: só o id e as datas, nenhum dado pessoal. */
+	/** O contrato com o serviço de notificações: ele lê a chave neste endereço, e o papel com este nome. */
 	@Test
-	void oTokenSoLevaOId() throws Exception {
+	void aChavePublicadaConfereOTokenMasNaoCria() throws Exception {
+		String resposta = mockMvc.perform(get("/.well-known/jwks.json")).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		RSAKey publicada = JWKSet.parse(resposta).getKeys().getFirst().toRSAKey();
+		assertThat(publicada.isPrivate()).as("a parte privada não pode sair daqui").isFalse();
+
+		Jwt token = NimbusJwtDecoder.withPublicKey(publicada.toRSAPublicKey()).build().decode(tokenDaAna());
+		assertThat(token.getClaimAsString("papel")).isEqualTo("USUARIO");
+		assertThat(token.getHeaders()).containsEntry("kid", publicada.getKeyID());
+	}
+
+	/** Cenário: Ana é promovida. Esperado: o próximo token diz ADMIN, mas a conta do Beto continua fechada para ela. */
+	@Test
+	void adminNaoAbreAContaDosOutros() throws Exception {
+		jdbcTemplate.update("UPDATE usuario SET papel = 'ADMIN' WHERE id = ?", ana);
+		String token = tokenDaAna();
+		assertThat(new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8))
+				.contains("\"papel\":\"ADMIN\"");
+		mockMvc.perform(com(token, get("/usuarios/" + ana))).andExpect(status().isOk());
+		mockMvc.perform(com(token, get("/usuarios/" + beto))).andExpect(status().isForbidden());
+	}
+
+	/** Cenário: o cadastro pede "papel": "ADMIN". Esperado: a API ignora, e a pessoa nasce USUARIO. */
+	@Test
+	void ninguemSeCadastraComoAdmin() throws Exception {
+		String novo = UUID.randomUUID() + "@exemplo.com";
+		mockMvc.perform(post("/usuarios").contentType(MediaType.APPLICATION_JSON).content("""
+				{ "tipo": "COMUM", "nome": "Esperto", "documento": "%s", "email": "%s", "senha": "uma-senha-boa",
+				  "papel": "ADMIN" }""".formatted(Documentos.cpf(), novo))).andExpect(status().isCreated());
+		assertThat(jdbcTemplate.queryForObject("SELECT papel FROM usuario WHERE email = ?", String.class, novo))
+				.isEqualTo("USUARIO");
+	}
+
+	/** O conteúdo do token é legível por qualquer um. Esperado: só o id, o papel e as datas, nenhum dado pessoal. */
+	@Test
+	void oTokenSoLevaOIdEOPapel() throws Exception {
 		String conteudo = new String(Base64.getUrlDecoder().decode(tokenDaAna().split("\\.")[1]),
 				StandardCharsets.UTF_8);
-		assertThat(jsonMapper.readTree(conteudo).propertyNames()).containsExactlyInAnyOrder("iss", "sub", "iat", "exp");
+		assertThat(jsonMapper.readTree(conteudo).propertyNames()).containsExactlyInAnyOrder("iss", "sub", "papel", "iat",
+				"exp");
 	}
 
 	@Test
@@ -207,9 +258,13 @@ class LoginApiTest {
 	}
 
 	private String assinar(JwtEncoder encoder, String emissor, Instant criado, Instant vence) {
+		return assinar(encoder, SignatureAlgorithm.RS256, emissor, criado, vence);
+	}
+
+	private String assinar(JwtEncoder encoder, JwsAlgorithm algoritmo, String emissor, Instant criado, Instant vence) {
 		JwtClaimsSet conteudo = JwtClaimsSet.builder().issuer(emissor).subject("" + ana).issuedAt(criado)
 				.expiresAt(vence).build();
-		return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), conteudo))
+		return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(algoritmo).build(), conteudo))
 				.getTokenValue();
 	}
 

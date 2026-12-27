@@ -3,7 +3,9 @@ package io.github.gabrielmartins7.carteira.login;
 import java.time.Clock;
 import java.time.Instant;
 
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import io.github.gabrielmartins7.carteira.usuario.UsuarioDomain;
+
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -29,25 +31,28 @@ public class TokenService {
 	/**
 	 * Cria um JWT (JSON Web Token), que tem três partes separadas por ponto:
 	 * <pre>
-	 * eyJhbGciOiJIUzI1NiJ9 . eyJzdWIiOiIxIiwiZXhwIjoxNzY3... . 3n0dQb8x...
+	 * eyJhbGciOiJSUzI1NiJ9 . eyJzdWIiOiIxIiwiZXhwIjoxNzY3... . 3n0dQb8x...
 	 * cabeçalho              conteúdo                          assinatura
-	 * {"alg":"HS256"}        {"sub":"1","exp":1767...}         feita com o segredo que só a API tem
+	 * {"alg":"RS256"}        {"sub":"1","papel":"USUARIO"...}  feita com a chave privada, que só a carteira tem
 	 * </pre>
 	 * O conteúdo NÃO é secreto: qualquer um que tenha o token lê. O que ninguém consegue é ALTERAR: trocar
-	 * {@code "sub":"1"} por {@code "sub":"3"} estraga a assinatura. Por isso, só o id vai aqui: nem nome, nem CPF.
+	 * {@code "sub":"1"} por {@code "sub":"3"} estraga a assinatura. Por isso, só o id e o papel vão aqui: nem nome,
+	 * nem CPF. Trocar {@code USUARIO} por {@code ADMIN} também estraga.
 	 *
 	 * <p>A API não guarda o token em lugar nenhum. Conferir a assinatura basta para saber quem é, sem consultar o
-	 * banco. O preço: não dá para cancelar um token antes de ele vencer. Por isso ele dura pouco.
+	 * banco. O preço: não dá para cancelar um token antes de ele vencer. Por isso ele dura pouco. Vale
+	 * para o papel também: quem deixa de ser ADMIN continua sendo até o token vencer.
 	 */
-	public TokenDTO criar(Long usuarioId) {
+	public TokenDTO criar(UsuarioDomain usuario) {
 		Instant agora = clock.instant();
 		JwtClaimsSet conteudo = JwtClaimsSet.builder()
 				.issuer(TokenConfig.EMISSOR)
-				.subject(usuarioId.toString()) // "sub", o dono do token
+				.subject(usuario.getId().toString()) // "sub", o dono do token
+				.claim("papel", usuario.getPapel().name()) // o serviço de notificações lê este nome
 				.issuedAt(agora)
 				.expiresAt(agora.plus(tokenProperties.validade()))
 				.build();
-		JwsHeader cabecalho = JwsHeader.with(MacAlgorithm.HS256).build();
+		JwsHeader cabecalho = JwsHeader.with(SignatureAlgorithm.RS256).build();
 		String token = jwtEncoder.encode(JwtEncoderParameters.from(cabecalho, conteudo)).getTokenValue();
 		return new TokenDTO(token, "Bearer", tokenProperties.validade().toSeconds());
 	}

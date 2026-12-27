@@ -73,14 +73,16 @@ Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garant
 
 ## O login
 
-`POST /login` troca e-mail e senha por um token (JWT assinado com HS256), que vale 30 minutos e vai no header `Authorization: Bearer ...` dos outros pedidos. O token só leva o id do usuário.
+`POST /login` troca e-mail e senha por um token (JWT assinado com RS256), que vale 30 minutos e vai no header `Authorization: Bearer ...` dos outros pedidos. O token só leva o id e o papel do usuário.
 
 - **Só o dono:** o id da URL, ou o `payer` da transferência, precisa ser o do token. Senão, `403`, exista ou não a outra conta.
-- **Fechado por padrão:** só cadastro, login e `/actuator/health` são públicos.
+- **Fechado por padrão:** só cadastro, login, a chave pública e `/actuator/health` são públicos.
 - **Login errado não dá pistas:** e-mail inexistente e senha errada têm a mesma resposta e levam o mesmo tempo.
-- **Segredo:** vem da variável `CARTEIRA_TOKEN_SEGREDO` (32 bytes ou mais, em Base64; gere com `openssl rand -base64 32`). Sem ela, a API sorteia um ao subir, e os tokens antigos param de valer a cada reinício.
+- **Duas chaves:** a privada cria os tokens e nunca sai daqui. A pública fica em `GET /.well-known/jwks.json`, e com ela o serviço de notificações confere um token sem conseguir criar outro.
+- **Chave privada:** vem da variável `CARTEIRA_TOKEN_CHAVE_PRIVADA` (RSA de 2048 bits, em Base64; gere com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0`). Sem ela, a API sorteia uma ao subir, e os tokens antigos param de valer a cada reinício.
+- **Papel:** todo cadastro nasce `USUARIO`. O `ADMIN` cuida das falhas do serviço de notificações, e não abre a conta de ninguém. A API não promove: é um `UPDATE usuario SET papel = 'ADMIN' WHERE email = '...'` no banco, e vale a partir do próximo login.
 
-Limites conhecidos: não dá para cancelar um token antes de ele vencer, e não há limite de tentativas de login.
+Limites conhecidos: não dá para cancelar um token, nem tirar o papel de `ADMIN` dele, antes de ele vencer; e não há limite de tentativas de login.
 
 ## O extrato
 
@@ -115,6 +117,7 @@ A cada PR, a esteira roda os testes, a prova do dinheiro com k6 e confere a imag
 | Chamada | Resposta |
 |---|---|
 | `POST /login` | `200` com o token; `400`; `401` se o e-mail ou a senha estão errados |
+| `GET /.well-known/jwks.json` | `200` com a chave pública dos tokens |
 | `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
 | `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido |
 | `GET /usuarios/{id}/conta` | `200` com o saldo |

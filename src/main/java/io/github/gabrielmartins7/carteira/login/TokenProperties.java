@@ -7,16 +7,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * As linhas {@code carteira.token.*} do application.properties.
  *
- * @param segredo em Base64, com pelo menos 32 bytes; vazio = sorteia um a cada subida
+ * @param chavePrivada RSA de 2048 bits ou mais, em Base64; vazia = sorteia uma a cada subida
  * @param validade por quanto tempo o token vale
  */
 @ConfigurationProperties("carteira.token")
-public record TokenProperties(String segredo, Duration validade) {
+public record TokenProperties(String chavePrivada, Duration validade) {
 
-	/** O toString automático mostraria o segredo, e com ele qualquer um cria token de qualquer usuário. */
+	/** O toString automático mostraria a chave, e com ela qualquer um cria token de qualquer usuário. */
 	@Override
 	public String toString() {
-		return "TokenProperties[segredo oculto, validade=" + validade + "]";
+		return "TokenProperties[chave oculta, validade=" + validade + "]";
 	}
 
 }
