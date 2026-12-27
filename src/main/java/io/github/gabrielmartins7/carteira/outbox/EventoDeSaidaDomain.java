@@ -28,6 +28,9 @@ public class EventoDeSaidaDomain {
 	@JdbcTypeCode(SqlTypes.JSON)
 	private String conteudo;
 
+	/** O número do pedido HTTP que gerou o evento. Pode ser nulo. O porquê está na V6. */
+	private UUID rastreioId;
+
 	private Instant criadoEm;
 
 	/** Nulo = ainda não foi enviado. */
@@ -37,10 +40,11 @@ public class EventoDeSaidaDomain {
 	protected EventoDeSaidaDomain() {
 	}
 
-	EventoDeSaidaDomain(UUID eventoId, String tipo, String conteudo, Instant agora) {
+	EventoDeSaidaDomain(UUID eventoId, String tipo, String conteudo, UUID rastreioId, Instant agora) {
 		this.eventoId = eventoId;
 		this.tipo = tipo;
 		this.conteudo = conteudo;
+		this.rastreioId = rastreioId;
 		this.criadoEm = agora;
 	}
 
@@ -63,6 +67,10 @@ public class EventoDeSaidaDomain {
 
 	public String getConteudo() {
 		return conteudo;
+	}
+
+	public UUID getRastreioId() {
+		return rastreioId;
 	}
 
 	public Instant getCriadoEm() {

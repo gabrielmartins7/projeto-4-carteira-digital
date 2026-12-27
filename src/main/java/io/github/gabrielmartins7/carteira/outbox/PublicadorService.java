@@ -120,6 +120,8 @@ public class PublicadorService {
 		return MessageBuilder.withBody(evento.getConteudo().getBytes(StandardCharsets.UTF_8))
 				.setContentType(MessageProperties.CONTENT_TYPE_JSON)
 				.setMessageId(evento.getEventoId().toString()) // aparece no painel do RabbitMQ
+				// "correlation_id" já existe no protocolo, para isto mesmo. Nulo = o campo não vai.
+				.setCorrelationId(evento.getRastreioId() == null ? null : evento.getRastreioId().toString())
 				.build();
 	}
 

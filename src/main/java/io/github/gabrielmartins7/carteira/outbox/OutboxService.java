@@ -3,6 +3,7 @@ package io.github.gabrielmartins7.carteira.outbox;
 import java.time.Clock;
 import java.util.UUID;
 
+import io.github.gabrielmartins7.carteira.rastreio.RastreioUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.stereotype.Service;
@@ -37,7 +38,7 @@ public class OutboxService {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void gravar(UUID eventoId, String tipo, Object mensagem) {
 		eventoDeSaidaRepository.save(new EventoDeSaidaDomain(eventoId, tipo, jsonMapper.writeValueAsString(mensagem),
-				clock.instant()));
+				RastreioUtils.atual(), clock.instant()));
 	}
 
 }
