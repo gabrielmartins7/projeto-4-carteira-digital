@@ -5,7 +5,6 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.sun.net.httpserver.HttpExchange;
 import io.github.gabrielmartins7.carteira.autorizador.AutorizadorFalso;
-import io.github.gabrielmartins7.carteira.notificacao.NotificadorFalso;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -34,7 +33,7 @@ public class CargaApplication {
 	static class ServicosImperfeitos {
 
 		@Bean
-		ApplicationRunner estragarOsServicos(AutorizadorFalso autorizadorFalso, NotificadorFalso notificadorFalso) {
+		ApplicationRunner estragarOsServicos(AutorizadorFalso autorizadorFalso) {
 			return argumentos -> {
 				// Demora 50 ms. De cada 100 perguntas: 1 dá erro 500, 4 são "não" e 95 são "sim".
 				autorizadorFalso.fazer(conversa -> {
@@ -49,11 +48,6 @@ public class CargaApplication {
 					else {
 						ServidorFalso.responder(conversa, 200, AutorizadorFalso.PODE);
 					}
-				});
-				// Falha metade das vezes, como o do desafio.
-				notificadorFalso.fazer(conversa -> {
-					demorar();
-					ServidorFalso.responder(conversa, ThreadLocalRandom.current().nextBoolean() ? 204 : 504, "");
 				});
 			};
 		}

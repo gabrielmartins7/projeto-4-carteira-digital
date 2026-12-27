@@ -38,6 +38,6 @@ COPY --from=build /app/partes/application/ ./
 # Só documenta a porta. Quem a publica é o compose.yaml.
 EXPOSE 8080
 
-# Formato de lista: o Java recebe direto o aviso de desligar (docker stop) e termina os avisos da fila.
+# Formato de lista: o Java recebe direto o aviso de desligar (docker stop) e termina o que está fazendo.
 # MaxRAMPercentage: usa até 75% da memória dada ao container; o padrão seria 25%.
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]

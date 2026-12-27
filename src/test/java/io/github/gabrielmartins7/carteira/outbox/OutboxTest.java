@@ -2,30 +2,23 @@ package io.github.gabrielmartins7.carteira.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import io.github.gabrielmartins7.carteira.ContasDeTeste;
-import io.github.gabrielmartins7.carteira.ServidorFalso;
 import io.github.gabrielmartins7.carteira.TestcontainersConfiguration;
 import io.github.gabrielmartins7.carteira.erro.RegraVioladaException;
-import io.github.gabrielmartins7.carteira.notificacao.NotificadorFalso;
 import io.github.gabrielmartins7.carteira.transferencia.PedidoDeTransferenciaDTO;
 import io.github.gabrielmartins7.carteira.transferencia.TransferenciaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -33,8 +26,7 @@ import org.springframework.transaction.IllegalTransactionStateException;
 
 /** O dinheiro e o evento andam juntos: ou ficam os dois no banco, ou nenhum. */
 @Import({TestcontainersConfiguration.class, ContasDeTeste.class})
-@SpringBootTest(properties = "resilience4j.retry.instances.notificacao.wait-duration=20ms")
-@ExtendWith(OutputCaptureExtension.class)
+@SpringBootTest
 class OutboxTest {
 
 	@Autowired
@@ -48,9 +40,6 @@ class OutboxTest {
 	private EventoDeSaidaRepository eventoDeSaidaRepository;
 
 	@Autowired
-	private NotificadorFalso notificadorFalso;
-
-	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
 	@Autowired
@@ -62,7 +51,6 @@ class OutboxTest {
 
 	@BeforeEach
 	void preparar() {
-		notificadorFalso.voltarAoNormal();
 		ana = contasDeTeste.comum("100");
 		beto = contasDeTeste.comum("0");
 	}
@@ -115,18 +103,6 @@ class OutboxTest {
 	void gravarSemTransacaoDaErro() {
 		assertThatThrownBy(() -> outboxService.gravar(UUID.randomUUID(), "teste", Map.of()))
 				.isInstanceOf(IllegalTransactionStateException.class);
-	}
-
-	/** O motivo do outbox: o caminho antigo desiste do aviso, e o evento continua guardado, esperando. */
-	@Test
-	void avisoPerdidoContinuaNoOutbox(CapturedOutput log) {
-		notificadorFalso.fazer(conversa -> ServidorFalso.responder(conversa, 504, ""));
-
-		transferir("30", UUID.randomUUID());
-
-		await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(log).contains("não enviado"));
-		assertThat(eventosPara(beto)).singleElement()
-				.satisfies(evento -> assertThat(evento).containsEntry("publicado_em", null));
 	}
 
 	private void transferir(String valor, UUID chave) {
