@@ -50,7 +50,7 @@ public class LoginService {
 		if (usuario == null || !senhaConfere) {
 			throw new BadCredentialsException("E-mail ou senha incorretos");
 		}
-		return tokenService.criar(usuario.getId());
+		return tokenService.criar(usuario);
 	}
 
 }

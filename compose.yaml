@@ -43,8 +43,8 @@ services:
       # O RabbitMQ é do compose do projeto 5. host.docker.internal = "a máquina onde o Docker está rodando".
       # Se ele estiver desligado, a API funciona, e os eventos esperam no banco.
       SPRING_RABBITMQ_HOST: ${SPRING_RABBITMQ_HOST:-host.docker.internal}
-      # Repassa a variável da sua máquina; ":-" = vazio se ela não existir, e a API sorteia um segredo.
-      CARTEIRA_TOKEN_SEGREDO: ${CARTEIRA_TOKEN_SEGREDO:-}
+      # Repassa a variável da sua máquina; ":-" = vazia se ela não existir, e a API sorteia uma chave.
+      CARTEIRA_TOKEN_CHAVE_PRIVADA: ${CARTEIRA_TOKEN_CHAVE_PRIVADA:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
