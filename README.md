@@ -57,6 +57,18 @@ A cada segundo, o publicador lê os pendentes e envia ao RabbitMQ, de onde o ser
 - **Pelo menos uma vez:** se a API cair entre a confirmação e o `COMMIT`, o evento é enviado de novo. Quem recebe deve ignorar o `eventoId` repetido.
 - **Limpeza:** enviados há mais de 7 dias são apagados, às 3h.
 
+### O contrato do evento
+
+O formato está em [`exemplos/eventos/transferencia-feita-v1.json`](exemplos/eventos/transferencia-feita-v1.json), e um teste confere se o código continua igual a ele.
+
+- **Acrescentar** um campo não muda a versão: quem não o conhece o ignora.
+- **Renomear, tirar ou mudar o tipo** de um campo exige `"versao": 2`.
+- **Sem nome, CPF, e-mail nem saldo.** Só ids: quem precisar do resto pergunta à carteira.
+
+### O rastreio
+
+Cada pedido HTTP ganha um número, devolvido no header `X-Rastreio-Id` e escrito em cada linha do log. Ele vai com o evento, no `correlation_id` da mensagem, e o serviço de notificações o escreve nos logs dele. Uma busca pelo número mostra a história nos dois serviços.
+
 Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garantida; e um lote inteiro (100) de eventos sem fila seguraria os seguintes.
 
 ## O login

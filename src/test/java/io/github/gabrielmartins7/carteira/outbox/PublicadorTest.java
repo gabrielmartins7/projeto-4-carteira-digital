@@ -77,8 +77,22 @@ class PublicadorTest {
 		assertThat(mensagem.getMessageProperties().getContentType()).isEqualTo("application/json");
 		assertThat(mensagem.getMessageProperties().getMessageId())
 				.isEqualTo(jdbcTemplate.queryForObject("SELECT evento_id::text FROM evento_de_saida", String.class));
+		assertThat(mensagem.getMessageProperties().getCorrelationId()).as("fora de um pedido HTTP, não há número").isNull();
 		assertThat(pendentes()).isZero();
 		assertThat(publicadorService.publicarLote()).as("o já enviado não sai de novo").isZero();
+	}
+
+	/** O número do pedido sai do banco e vai no envelope da mensagem, para o serviço de notificações continuar com ele. */
+	@Test
+	void mensagemLevaONumeroDoPedido() {
+		UUID rastreioId = UUID.randomUUID();
+		inserir("transferencia.feita", 1);
+		jdbcTemplate.update("UPDATE evento_de_saida SET rastreio_id = ?", rastreioId);
+
+		publicadorService.publicarLote();
+
+		assertThat(rabbitTemplate.receive(RabbitDeTesteConfig.FILA, 5000).getMessageProperties().getCorrelationId())
+				.isEqualTo(rastreioId.toString());
 	}
 
 	/**

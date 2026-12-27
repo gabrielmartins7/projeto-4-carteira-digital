@@ -15,6 +15,9 @@ import io.github.gabrielmartins7.carteira.usuario.TipoUsuarioEnum;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioDomain;
 import io.github.gabrielmartins7.carteira.usuario.UsuarioRepository;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,6 +25,8 @@ import org.springframework.util.Assert;
 
 @Service
 public class TransferenciaService {
+
+	private static final Logger LOG = LoggerFactory.getLogger(TransferenciaService.class);
 
 	private final UsuarioRepository usuarioRepository;
 
@@ -80,7 +85,12 @@ public class TransferenciaService {
 		autorizadorClient.autorizar();
 		// TransactionTemplate, e não @Transactional em mover(): chamado daqui de dentro, o método não passa pelo
 		// Spring, e a anotação seria ignorada em silêncio.
-		return transactionTemplate.execute(transacao -> mover(pedido, chave));
+		ResultadoDaTransferenciaDTO resultado = transactionTemplate.execute(transacao -> mover(pedido, chave));
+		if (!resultado.repetida()) {
+			// Depois do COMMIT, para nunca contar uma transferência desfeita. Só o id: log não é lugar de valor nem de pessoa.
+			LOG.info("Transferência {} feita", resultado.comprovante().id());
+		}
+		return resultado;
 	}
 
 	private void conferirPessoas(PedidoDeTransferenciaDTO pedido) {
