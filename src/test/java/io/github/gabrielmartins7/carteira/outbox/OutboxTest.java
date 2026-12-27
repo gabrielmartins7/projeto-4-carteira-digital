@@ -69,7 +69,8 @@ class OutboxTest {
 
 		assertThat(eventosPara(beto)).singleElement().satisfies(evento -> {
 			assertThat(evento).containsEntry("tipo", "transferencia.feita").containsEntry("publicado_em", null)
-					.containsEntry("valor", "30.00");
+					.containsEntry("valor", "30.00")
+					.containsEntry("chave", Long.toString(beto));
 			// Data em texto, no padrão ISO. Como número, cada linguagem leria de um jeito.
 			assertThat(evento.get("ocorrida_em").toString()).matches("\\d{4}-\\d{2}-\\d{2}T.*Z");
 			assertThat(evento.get("evento_id").toString()).isEqualTo(evento.get("id_no_json"));
@@ -130,7 +131,7 @@ class OutboxTest {
 	/** Gravar fora de uma transação separaria o evento do dinheiro. Tem que dar erro, e não funcionar. */
 	@Test
 	void gravarSemTransacaoDaErro() {
-		assertThatThrownBy(() -> outboxService.gravar(UUID.randomUUID(), "teste", Map.of()))
+		assertThatThrownBy(() -> outboxService.gravar(UUID.randomUUID(), "teste", "1", Map.of()))
 				.isInstanceOf(IllegalTransactionStateException.class);
 	}
 
@@ -140,7 +141,7 @@ class OutboxTest {
 
 	private List<Map<String, Object>> eventosPara(long recebedorId) {
 		return jdbcTemplate.queryForList("""
-				SELECT evento_id, tipo, publicado_em, conteudo->>'valor' AS valor,
+				SELECT evento_id, tipo, chave, publicado_em, conteudo->>'valor' AS valor,
 				       conteudo->>'eventoId' AS id_no_json, conteudo->>'ocorridaEm' AS ocorrida_em
 				FROM evento_de_saida WHERE (conteudo->>'recebedorId')::bigint = ?""", recebedorId);
 	}

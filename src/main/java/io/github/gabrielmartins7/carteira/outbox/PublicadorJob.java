@@ -39,7 +39,7 @@ class PublicadorJob {
 		}
 		while (noLote == publicadorProperties.lote());
 		if (total > 0) {
-			LOG.info("{} evento(s) enviado(s) ao RabbitMQ", total);
+			LOG.info("{} evento(s) enviado(s)", total);
 		}
 	}
 

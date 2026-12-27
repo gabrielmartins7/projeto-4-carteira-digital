@@ -33,12 +33,14 @@ public class OutboxService {
 	 * se não houvesse, e o evento seria gravado separado do dinheiro: o defeito que o outbox existe para evitar,
 	 * de volta e em silêncio. Com {@code MANDATORY}, quem esquecer recebe um erro na hora.
 	 *
-	 * <p>Exemplo: {@code gravar(id, "transferencia.feita", mensagem)}, com a mensagem virando JSON.
+	 * <p>Exemplo: {@code gravar(id, "transferencia.feita", "3", mensagem)}, com a mensagem virando JSON.
+	 *
+	 * @param chave de quem é o evento. Eventos com a mesma chave ficam em ordem no Kafka
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void gravar(UUID eventoId, String tipo, Object mensagem) {
-		eventoDeSaidaRepository.save(new EventoDeSaidaDomain(eventoId, tipo, jsonMapper.writeValueAsString(mensagem),
-				RastreioUtils.atual(), clock.instant()));
+	public void gravar(UUID eventoId, String tipo, String chave, Object mensagem) {
+		eventoDeSaidaRepository.save(new EventoDeSaidaDomain(eventoId, tipo, chave,
+				jsonMapper.writeValueAsString(mensagem), RastreioUtils.atual(), clock.instant()));
 	}
 
 }
