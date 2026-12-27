@@ -1,18 +1,25 @@
 # Receita da imagem da API. Dois estágios: o primeiro compila, o segundo só roda.
 # O que fica no primeiro (Maven, código-fonte) não vai para a imagem final.
 
+# Bibliotecas do Maven já baixadas por alguém. Aqui, vazio: na sua máquina, o Maven baixa o que faltar.
+# A esteira troca este estágio pela pasta dela, com --build-context (veja o job "imagem" no ci.yml).
+FROM scratch AS bibliotecas
+
 # ---------------------------------------------------------------- Estágio 1: compila
-FROM maven:3.9-eclipse-temurin-25 AS build
+# A mesma versão do .mvn/wrapper: outra versão procura arquivos diferentes e voltaria a baixar da internet.
+FROM maven:3.10.2-eclipse-temurin-25 AS build
 WORKDIR /app
-
-# Só o pom.xml primeiro. Cada linha vira uma camada em cache: enquanto o pom não mudar,
-# o Docker pula o download das bibliotecas, mesmo que o código mude.
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
-
-# Sem os testes: eles precisam de Docker, e aqui dentro não há. Quem testa é a esteira.
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+
+# Duas pastas emprestadas, que não entram na imagem:
+#   type=cache  onde o Maven guarda o que baixa. Sobrevive entre um build e outro: o segundo não baixa quase nada.
+#   type=bind   as "bibliotecas" lá de cima, só para leitura.
+# repo.local.tail = "não achou na primeira? Procure nesta antes de ir à internet".
+# Sem os testes: eles precisam de Docker, e aqui dentro não há. Quem testa é a esteira.
+RUN --mount=type=cache,target=/root/.m2/repository \
+    --mount=type=bind,from=bibliotecas,target=/bibliotecas \
+    mvn -B -q package -DskipTests -Dmaven.repo.local.tail=/bibliotecas
 
 # NOVIDADE em relação ao projeto 1: separa o .jar em pedaços.
 #   dependencies  ~60 MB, muda raramente
