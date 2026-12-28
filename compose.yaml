@@ -34,6 +34,7 @@ services:
   api:
     profiles: [completo]
     build: .
+    image: carteira-api # o nome da imagem construída. A esteira constrói com este mesmo nome
     environment:
       # Entre containers, o endereço é o NOME do serviço, e a porta é a de dentro: 5432, e não 5433.
       # "localhost" aqui seria o próprio container da API.

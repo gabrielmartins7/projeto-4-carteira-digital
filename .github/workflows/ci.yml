@@ -106,10 +106,23 @@ jobs:
       - name: Baixar o código
         uses: actions/checkout@v7
 
+      # Traz as bibliotecas que o job "testes" acabou de guardar (~/.m2/repository).
+      - name: Recuperar as bibliotecas do Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # --build-context entrega essa pasta ao Dockerfile. Sem isto, o build baixava tudo da internet a cada PR, e o
+      # Maven Central às vezes recusava: 429, "pedidos demais".
+      - name: Construir a imagem
+        run: docker build --build-context bibliotecas="$HOME/.m2/repository" -t carteira-api .
+
       # Construir não basta: uma imagem pode ser criada e morrer ao ligar. Aqui ela sobe junto com o banco.
-      # -d = em segundo plano.
-      - name: Construir e subir a imagem
-        run: docker compose --profile completo up --build -d
+      # -d = em segundo plano. --no-build = use a que acabou de ser construída.
+      - name: Subir a imagem
+        run: docker compose --profile completo up --no-build -d
 
       - name: Esperar a API
         run: curl --retry 60 --retry-delay 2 --retry-connrefused --retry-all-errors -fsS http://localhost:8080/actuator/health
