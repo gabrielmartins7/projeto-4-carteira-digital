@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import io.github.gabrielmartins7.carteira.autorizador.AutorizadorForaException;
+import io.github.gabrielmartins7.carteira.login.MuitasTentativasException;
+import io.github.gabrielmartins7.carteira.login.SessaoInvalidaException;
 import tools.jackson.databind.DatabindException;
 
 import org.springframework.core.Ordered;
@@ -70,6 +72,22 @@ class ErroHandler {
 	@ExceptionHandler(BadCredentialsException.class)
 	ProblemDetail loginErrado(BadCredentialsException erro) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos");
+	}
+
+	/** O token de renovação não vale mais. O aplicativo deve mostrar a tela de login. */
+	@ExceptionHandler(SessaoInvalidaException.class)
+	ProblemDetail sessaoInvalida(SessaoInvalidaException erro) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, erro.getMessage());
+	}
+
+	/** 429 Too Many Requests. O {@code Retry-After} diz em segundos quanto esperar; a mensagem diz em minutos. */
+	@ExceptionHandler(MuitasTentativasException.class)
+	ResponseEntity<ProblemDetail> muitasTentativas(MuitasTentativasException erro) {
+		long segundos = Math.max(1, erro.getEspera().toSeconds());
+		long minutos = Math.ceilDiv(segundos, 60L); // arredonda para cima: 61 segundos são "2 minutos"
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "" + segundos)
+				.body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+						"Muitas tentativas. Tente de novo em " + minutos + (minutos == 1 ? " minuto" : " minutos")));
 	}
 
 	/**

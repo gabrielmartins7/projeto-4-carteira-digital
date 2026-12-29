@@ -4,7 +4,7 @@
 
 API de transferências entre usuários e lojistas, sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios, baseado no [desafio público do PicPay](https://github.com/PicPay/picpay-desafio-backend).
 
-**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Kafka, Spring Security, Flyway, Testcontainers e k6.
+**Stack:** Java 25, Spring Boot 4, PostgreSQL 18, RabbitMQ, Kafka, Spring Security, OpenAPI, Flyway, Testcontainers e k6.
 
 ## O que a carteira precisa garantir
 
@@ -74,16 +74,27 @@ Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garant
 
 ## O login
 
-`POST /login` troca e-mail e senha por um token (JWT assinado com RS256), que vale 30 minutos e vai no header `Authorization: Bearer ...` dos outros pedidos. O token só leva o id e o papel do usuário.
+`POST /login` troca e-mail e senha por dois tokens:
+
+| | Token de acesso | Token de renovação |
+|---|---|---|
+| O que é | JWT assinado com RS256, só com o id e o papel | um valor sorteado |
+| Para que serve | vai no header `Authorization: Bearer ...` de todo pedido | só pede um par novo, em `POST /login/renovar` |
+| Quanto vale | 15 minutos | 30 dias, e o prazo recomeça a cada uso |
+| Dá para cancelar? | não: a API não o guarda | sim: o hash dele fica na tabela `sessao` |
+
 
 - **Só o dono:** o id da URL, ou o `payer` da transferência, precisa ser o do token. Senão, `403`, exista ou não a outra conta.
-- **Fechado por padrão:** só cadastro, login, a chave pública e `/actuator/health` são públicos.
+- **Fechado por padrão:** só cadastro, login, a chave pública, a documentação e `/actuator/health` são públicos.
 - **Login errado não dá pistas:** e-mail inexistente e senha errada têm a mesma resposta e levam o mesmo tempo.
+- **Limite de tentativas:** em 15 minutos, 5 por e-mail e endereço de internet, e 100 por endereço. Depois, `429` com `Retry-After`, exista ou não o e-mail. O endereço entra na conta para que ninguém tranque outra pessoa para fora errando a senha dela.
+- **Token de renovação só serve uma vez:** cada uso entrega outro. Se um já usado aparecer de novo, alguém tem uma cópia, e a sessão inteira é encerrada. O anterior ainda vale por 30 segundos, porque no celular a resposta pode se perder no caminho.
+- **Sair:** `POST /login/sair` encerra este aparelho, e `POST /login/sair-de-todos`, todos.
 - **Duas chaves:** a privada cria os tokens e nunca sai daqui. A pública fica em `GET /.well-known/jwks.json`, e com ela o serviço de notificações confere um token sem conseguir criar outro.
 - **Chave privada:** vem da variável `CARTEIRA_TOKEN_CHAVE_PRIVADA` (RSA de 2048 bits, em Base64; gere com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0`). Sem ela, a API sorteia uma ao subir, e os tokens antigos param de valer a cada reinício.
-- **Papel:** todo cadastro nasce `USUARIO`. O `ADMIN` cuida das falhas do serviço de notificações, e não abre a conta de ninguém. A API não promove: é um `UPDATE usuario SET papel = 'ADMIN' WHERE email = '...'` no banco, e vale a partir do próximo login.
+- **Papel:** todo cadastro nasce `USUARIO`. O `ADMIN` cuida das falhas do serviço de notificações, e não abre a conta de ninguém. A API não promove: é um `UPDATE usuario SET papel = 'ADMIN' WHERE email = '...'` no banco, e vale a partir do próximo login ou renovação.
 
-Limites conhecidos: não dá para cancelar um token, nem tirar o papel de `ADMIN` dele, antes de ele vencer; e não há limite de tentativas de login.
+Limites conhecidos: depois de sair, ou de perder o papel de `ADMIN`, o token de acesso já entregue ainda vale por até 15 minutos; quem ataca de muitos endereços ao mesmo tempo tem 5 tentativas em cada um; e, atrás de um proxy, é preciso ligar o `server.forward-headers-strategy`, senão todos dividem o mesmo limite.
 
 ## O extrato
 
@@ -115,9 +126,14 @@ A cada PR, a esteira roda os testes, a prova do dinheiro com k6 e confere a imag
 
 ## API
 
+Com a API no ar, a documentação completa fica em http://localhost:8080/swagger-ui.html, onde dá para testar cada chamada. O contrato está em [`exemplos/openapi.json`](exemplos/openapi.json), e um teste falha se a API mudar sem ele.
+
 | Chamada | Resposta |
 |---|---|
-| `POST /login` | `200` com o token; `400`; `401` se o e-mail ou a senha estão errados |
+| `POST /login` | `200` com os tokens; `400`; `401` se o e-mail ou a senha estão errados; `429` se foram tentativas demais |
+| `POST /login/renovar` | `200` com um par novo; `400`; `401` se a sessão terminou. Não mande o `Authorization` |
+| `POST /login/sair` | `204`, mesmo que já tenha saído; `400` |
+| `POST /login/sair-de-todos` | `204` |
 | `GET /.well-known/jwks.json` | `200` com a chave pública dos tokens |
 | `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
 | `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido |
@@ -126,7 +142,7 @@ A cada PR, a esteira roda os testes, a prova do dinheiro com k6 e confere a imag
 | `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `503` |
 | `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra ou o autorizador não deixa; `503` se a conta ficou ocupada ou o autorizador não respondeu |
 
-Fora `POST /login` e `POST /usuarios`, todas exigem o token: sem ele, `401`; com o de outra pessoa, `403`.
+Fora cadastrar, entrar, renovar, sair e a chave pública, todas exigem o token de acesso: sem ele, `401`; com o de outra pessoa, `403`.
 
 O `POST /transfer` segue o contrato do desafio: `{ "value": 30.00, "payer": 1, "payee": 2 }`, com os ids dos usuários. O `422` cobre saldo insuficiente, lojista pagando, transferência para si mesmo, usuário que não existe e chave reaproveitada em outro pagamento.
 

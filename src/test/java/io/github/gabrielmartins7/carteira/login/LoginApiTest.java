@@ -232,7 +232,7 @@ class LoginApiTest {
 		// Espaços e maiúsculas no e-mail, como no cadastro: entra do mesmo jeito.
 		String resposta = entrar(" " + email.toUpperCase() + " ", SENHA).andExpect(status().isOk())
 				.andExpect(jsonPath("$.tipo").value("Bearer"))
-				.andExpect(jsonPath("$.expiraEmSegundos").value(1800))
+				.andExpect(jsonPath("$.expiraEmSegundos").value(900))
 				.andReturn().getResponse().getContentAsString();
 		return jsonMapper.readTree(resposta).get("token").asString();
 	}

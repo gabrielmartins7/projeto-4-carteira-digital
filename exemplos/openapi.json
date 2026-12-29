@@ -1,0 +1,834 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "Transferências sem perder nem duplicar dinheiro. Projeto de estudo, com dados fictícios.\n\nEntre em `POST /login`, clique em **Authorize** e cole o `token`. Ele vale 15 minutos; depois, use `POST /login/renovar`.",
+    "title" : "Carteira digital",
+    "version" : "1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "token" : [ ]
+  } ],
+  "paths" : {
+    "/.well-known/jwks.json" : {
+      "get" : {
+        "operationId" : "chaves",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            },
+            "description" : "No formato JWKS"
+          }
+        },
+        "security" : [ ],
+        "summary" : "A chave pública que confere os tokens",
+        "tags" : [ "Login" ]
+      }
+    },
+    "/login" : {
+      "post" : {
+        "operationId" : "entrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenDTO"
+                }
+              }
+            },
+            "description" : "Entrou"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Falta um campo"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "E-mail ou senha incorretos"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Tentativas demais. O header Retry-After diz quantos segundos esperar"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Troca e-mail e senha pelos tokens",
+        "tags" : [ "Login" ]
+      }
+    },
+    "/login/renovar" : {
+      "post" : {
+        "operationId" : "renovar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TokenDeRenovacaoDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenDTO"
+                }
+              }
+            },
+            "description" : "Renovado. O token de renovação antigo não vale mais"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Falta o token"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "A sessão terminou: peça a senha de novo"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Troca o token de renovação por um par novo",
+        "tags" : [ "Login" ]
+      }
+    },
+    "/login/sair" : {
+      "post" : {
+        "operationId" : "sair",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TokenDeRenovacaoDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Saiu, ou já estava fora"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Falta o token"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Sai deste aparelho",
+        "tags" : [ "Login" ]
+      }
+    },
+    "/login/sair-de-todos" : {
+      "post" : {
+        "operationId" : "sairDeTodos",
+        "responses" : {
+          "204" : {
+            "description" : "Todas as sessões terminaram"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          }
+        },
+        "summary" : "Sai de todos os aparelhos",
+        "tags" : [ "Login" ]
+      }
+    },
+    "/transfer" : {
+      "post" : {
+        "operationId" : "transferir",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PedidoDeTransferenciaDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComprovanteDTO"
+                }
+              }
+            },
+            "description" : "Transferiu. Repetir com a mesma Idempotency-Key devolve esta mesma resposta"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Pedido mal escrito ou sem Idempotency-Key"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "O payer não é o dono do token"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Uma regra ou o autorizador não deixou"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Nada foi alterado. Tente de novo com a mesma Idempotency-Key"
+          }
+        },
+        "summary" : "Transfere dinheiro",
+        "tags" : [ "Transferência" ]
+      }
+    },
+    "/usuarios" : {
+      "post" : {
+        "operationId" : "cadastrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroDeUsuarioDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioDetalheDTO"
+                }
+              }
+            },
+            "description" : "Cadastrado"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "O campo erros diz o problema de cada campo"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "O documento ou o e-mail já existe"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Cadastra e abre a conta, com saldo zero",
+        "tags" : [ "Usuário e conta" ]
+      }
+    },
+    "/usuarios/{id}" : {
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsuarioDetalheDTO"
+                }
+              }
+            },
+            "description" : "Com o CPF parcialmente escondido"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "A conta é de outra pessoa"
+          }
+        },
+        "summary" : "Os dados do usuário",
+        "tags" : [ "Usuário e conta" ]
+      }
+    },
+    "/usuarios/{id}/conta" : {
+      "get" : {
+        "operationId" : "conta",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaDetalheDTO"
+                }
+              }
+            },
+            "description" : "Em reais"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "A conta é de outra pessoa"
+          }
+        },
+        "summary" : "O saldo",
+        "tags" : [ "Usuário e conta" ]
+      }
+    },
+    "/usuarios/{id}/depositos" : {
+      "post" : {
+        "operationId" : "depositar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepositoDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaDetalheDTO"
+                }
+              }
+            },
+            "description" : "Com o saldo novo"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Valor inválido"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "A conta é de outra pessoa"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Conta ocupada. Nada foi alterado; tente de novo"
+          }
+        },
+        "summary" : "Deposita (simulação)",
+        "tags" : [ "Usuário e conta" ]
+      }
+    },
+    "/usuarios/{id}/extrato" : {
+      "get" : {
+        "operationId" : "extrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "antesDe",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "default" : 9223372036854775807
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExtratoDTO"
+                }
+              }
+            },
+            "description" : "Para continuar, repita com o proximo em antesDe"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Tamanho fora de 1 a 100"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "Sem token, ou ele venceu"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Erro"
+                }
+              }
+            },
+            "description" : "A conta é de outra pessoa"
+          }
+        },
+        "summary" : "O extrato, do mais novo para o mais velho",
+        "tags" : [ "Usuário e conta" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "CadastroDeUsuarioDTO" : {
+        "type" : "object",
+        "properties" : {
+          "documento" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 2147483647,
+            "minLength" : 8
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "COMUM", "LOJISTA" ]
+          }
+        },
+        "required" : [ "documento", "email", "nome", "senha", "tipo" ]
+      },
+      "ComprovanteDTO" : {
+        "type" : "object",
+        "properties" : {
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "payee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "payer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        }
+      },
+      "ContaDetalheDTO" : {
+        "type" : "object",
+        "properties" : {
+          "saldo" : {
+            "type" : "number"
+          },
+          "usuarioId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "DepositoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "valor" ]
+      },
+      "Erro" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string",
+            "description" : "O motivo, pronto para mostrar na tela"
+          },
+          "erros" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Só em alguns erros: o problema de cada campo"
+          },
+          "instance" : {
+            "type" : "string",
+            "description" : "O endereço chamado"
+          },
+          "status" : {
+            "type" : "integer",
+            "description" : "O mesmo número do HTTP"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "O nome do status, em inglês"
+          }
+        }
+      },
+      "ExtratoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "lancamentos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemDoExtratoDTO"
+            }
+          },
+          "proximo" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ItemDoExtratoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pessoa" : {
+            "type" : "string"
+          },
+          "saldoDepois" : {
+            "type" : "number"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "SALDO_INICIAL", "DEPOSITO", "TRANSFERENCIA_ENVIADA", "TRANSFERENCIA_RECEBIDA" ]
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        }
+      },
+      "LoginDTO" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "senha" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email", "senha" ]
+      },
+      "PedidoDeTransferenciaDTO" : {
+        "type" : "object",
+        "properties" : {
+          "payee" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "payer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "value" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "payee", "payer", "value" ]
+      },
+      "TokenDTO" : {
+        "type" : "object",
+        "properties" : {
+          "expiraEmSegundos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "tokenDeRenovacao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TokenDeRenovacaoDTO" : {
+        "type" : "object",
+        "properties" : {
+          "tokenDeRenovacao" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "tokenDeRenovacao" ]
+      },
+      "UsuarioDetalheDTO" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "documento" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "COMUM", "LOJISTA" ]
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "token" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

@@ -33,9 +33,10 @@ class LoginServiceTest {
 		PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
 		when(passwordEncoder.encode(any())).thenReturn("hash-de-ninguem");
 		when(usuarioRepository.findByEmail(any())).thenReturn(Optional.empty());
-		LoginService loginService = new LoginService(usuarioRepository, passwordEncoder, mock(TokenService.class));
+		LoginService loginService = new LoginService(usuarioRepository, passwordEncoder, mock(SessaoService.class),
+				mock(TentativaService.class));
 
-		assertThatThrownBy(() -> loginService.entrar(new LoginDTO("ninguem@exemplo.com", "qualquer")))
+		assertThatThrownBy(() -> loginService.entrar(new LoginDTO("ninguem@exemplo.com", "qualquer"), "127.0.0.1"))
 				.isInstanceOf(BadCredentialsException.class);
 		verify(passwordEncoder).matches(eq("qualquer"), eq("hash-de-ninguem"));
 	}
@@ -67,7 +68,8 @@ class LoginServiceTest {
 	@Test
 	void osToStringNaoMostramSegredos() {
 		assertThat(new LoginDTO("ana@exemplo.com", "segredo123").toString()).doesNotContain("ana@", "segredo123");
-		assertThat(new TokenDTO("eyJabc", "Bearer", 1).toString()).doesNotContain("eyJabc");
+		assertThat(new TokenDTO("eyJabc", "Bearer", 1, "renova-abc").toString()).doesNotContain("eyJabc", "renova-abc");
+		assertThat(new TokenDeRenovacaoDTO("renova-abc").toString()).doesNotContain("renova-abc");
 		assertThat(new TokenProperties("chave-secreta", Duration.ZERO).toString()).doesNotContain("chave-secreta");
 	}
 
