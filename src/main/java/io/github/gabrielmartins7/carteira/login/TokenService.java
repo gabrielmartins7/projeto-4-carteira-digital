@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-/** Cria o token de quem acabou de entrar. */
+/** Cria o token de acesso, o que vai em todo pedido. O de renovação é do {@link SessaoService}. */
 @Service
 public class TokenService {
 
@@ -40,10 +40,11 @@ public class TokenService {
 	 * nem CPF. Trocar {@code USUARIO} por {@code ADMIN} também estraga.
 	 *
 	 * <p>A API não guarda o token em lugar nenhum. Conferir a assinatura basta para saber quem é, sem consultar o
-	 * banco. O preço: não dá para cancelar um token antes de ele vencer. Por isso ele dura pouco. Vale
-	 * para o papel também: quem deixa de ser ADMIN continua sendo até o token vencer.
+	 * banco. O preço: não dá para cancelar um token antes de ele vencer. Por isso ele dura só 15 minutos, e quem
+	 * mantém a pessoa logada é o token de renovação, que dá para cancelar. Vale para o papel também: quem deixa de ser
+	 * ADMIN continua sendo até o token vencer.
 	 */
-	public TokenDTO criar(UsuarioDomain usuario) {
+	public TokenDTO criar(UsuarioDomain usuario, String tokenDeRenovacao) {
 		Instant agora = clock.instant();
 		JwtClaimsSet conteudo = JwtClaimsSet.builder()
 				.issuer(TokenConfig.EMISSOR)
@@ -54,7 +55,7 @@ public class TokenService {
 				.build();
 		JwsHeader cabecalho = JwsHeader.with(SignatureAlgorithm.RS256).build();
 		String token = jwtEncoder.encode(JwtEncoderParameters.from(cabecalho, conteudo)).getTokenValue();
-		return new TokenDTO(token, "Bearer", tokenProperties.validade().toSeconds());
+		return new TokenDTO(token, "Bearer", tokenProperties.validade().toSeconds(), tokenDeRenovacao);
 	}
 
 }

@@ -44,7 +44,12 @@ class SegurancaConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						// Só estes são públicos: ninguém tem token antes de se cadastrar e entrar.
 						.requestMatchers(HttpMethod.POST, "/usuarios", "/login").permitAll()
+						// Aqui quem prova quem é a pessoa é o token de renovação, no corpo.
+						.requestMatchers(HttpMethod.POST, "/login/renovar", "/login/sair").permitAll()
 						.requestMatchers(HttpMethod.GET, "/actuator/health", "/.well-known/jwks.json").permitAll()
+						// A documentação. Ela conta como a API funciona, mas não abre nada: cada chamada continua conferida.
+						.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
+								"/swagger-ui/**").permitAll()
 						.requestMatchers("/usuarios/{id}/**").access(soODono())
 						// Todo o resto exige login. Um endpoint novo nasce fechado: esquecer não abre nada.
 						.anyRequest().authenticated())

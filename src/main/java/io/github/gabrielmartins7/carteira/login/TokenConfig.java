@@ -38,7 +38,7 @@ import org.springframework.util.StringUtils;
  * É como um carimbo e o desenho dele: conhecer o desenho deixa reconhecer um documento, mas não carimbar outro.
  */
 @Configuration
-@EnableConfigurationProperties(TokenProperties.class)
+@EnableConfigurationProperties({TokenProperties.class, SessaoProperties.class, TentativaProperties.class})
 class TokenConfig {
 
 	/** Vai dentro do token ("iss"), e só aceitamos os que dizem isto. */

@@ -5,6 +5,10 @@ import java.util.Map;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code kid} é o nome da chave, e vai no cabeçalho de cada token. Quando a chave troca, quem confere vê um nome que não
  * conhece e busca de novo aqui.
  */
+@Tag(name = "Login")
 @RestController
 class ChavePublicaController {
 
@@ -28,6 +33,9 @@ class ChavePublicaController {
 		this.chaves = new JWKSet(chaveDoToken.toPublicJWK()).toJSONObject();
 	}
 
+	@SecurityRequirements
+	@Operation(summary = "A chave pública que confere os tokens")
+	@ApiResponse(responseCode = "200", description = "No formato JWKS", useReturnTypeSchema = true)
 	@GetMapping("/.well-known/jwks.json")
 	Map<String, Object> chaves() {
 		return chaves;

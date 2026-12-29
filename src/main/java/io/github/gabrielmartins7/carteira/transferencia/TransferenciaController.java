@@ -2,6 +2,9 @@ package io.github.gabrielmartins7.carteira.transferencia;
 
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Transferência")
 @RestController
 class TransferenciaController {
 
@@ -34,6 +38,12 @@ class TransferenciaController {
 	 *
 	 * @param autenticacao quem fez login; o Spring preenche, e {@code getName()} é o id que está no token
 	 */
+	@Operation(summary = "Transfere dinheiro")
+	@ApiResponse(responseCode = "201", description = "Transferiu. Repetir com a mesma Idempotency-Key devolve esta mesma resposta", useReturnTypeSchema = true)
+	@ApiResponse(responseCode = "400", description = "Pedido mal escrito ou sem Idempotency-Key")
+	@ApiResponse(responseCode = "403", description = "O payer não é o dono do token")
+	@ApiResponse(responseCode = "422", description = "Uma regra ou o autorizador não deixou")
+	@ApiResponse(responseCode = "503", description = "Nada foi alterado. Tente de novo com a mesma Idempotency-Key")
 	@PostMapping("/transfer")
 	ResponseEntity<ComprovanteDTO> transferir(@RequestHeader("Idempotency-Key") UUID chave,
 			@Valid @RequestBody PedidoDeTransferenciaDTO pedido, Authentication autenticacao) {
