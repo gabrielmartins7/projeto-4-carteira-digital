@@ -1,6 +1,6 @@
 # Containers que a API precisa no desenvolvimento.
 # Você não precisa rodar "docker compose up": o Spring Boot lê este arquivo
-# ao subir, inicia o PostgreSQL e o para quando você desliga com Ctrl+C.
+# ao subir, inicia o PostgreSQL e o autorizador, e os para quando você desliga com Ctrl+C.
 services:
   postgres:
     # Versão fixa. Evite "latest": ela muda sozinha.
@@ -28,6 +28,14 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  # Quem diz se a transferência pode acontecer: respostas prontas, sem depender da internet.
+  autorizador:
+    image: nginxinc/nginx-unprivileged:1.30-alpine # o nginx que não roda como administrador
+    volumes:
+      # "arquivo daqui : lugar no container : ro" (read only, o container não consegue alterá-lo).
+      - ./autorizador/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8099:8080"
   # A própria API em container. Só sobe quando você pede:
   #   docker compose --profile completo up --build
   # Sem o "profiles", o spring-boot:run também a ligaria, e as duas brigariam pela porta 8080.
@@ -41,6 +49,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carteira
       SPRING_DATASOURCE_USERNAME: carteira
       SPRING_DATASOURCE_PASSWORD: carteira
+      # O mesmo autorizador, pelo nome do serviço.
+      CARTEIRA_AUTORIZADOR_URL: ${CARTEIRA_AUTORIZADOR_URL:-http://autorizador:8080/sim}
       # O RabbitMQ é do compose do projeto 5. host.docker.internal = "a máquina onde o Docker está rodando".
       # Se ele estiver desligado, a API funciona, e os eventos esperam no banco.
       SPRING_RABBITMQ_HOST: ${SPRING_RABBITMQ_HOST:-host.docker.internal}
@@ -51,5 +61,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy # espera o banco aceitar conexões, e não só o container existir
+      autorizador:
+        condition: service_started
 volumes:
   dados-postgres:

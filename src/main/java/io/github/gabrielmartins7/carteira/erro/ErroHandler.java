@@ -101,10 +101,13 @@ class ErroHandler {
 						"Token ausente, vencido ou inválido. Entre em POST /login"));
 	}
 
-	/** 403 Forbidden: sabemos quem é, e essa pessoa não pode. Entrar de novo não adianta. */
+	/**
+	 * 403 Forbidden: sabemos quem é, e essa pessoa não pode. Entrar de novo não adianta. Dois exemplos: a Ana abrindo a
+	 * conta do Beto, e a Ana depositando sem ser ADMIN.
+	 */
 	@ExceptionHandler(AccessDeniedException.class)
 	ProblemDetail semPermissao(AccessDeniedException erro) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Você só pode usar a sua própria conta");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Você não tem permissão para isto");
 	}
 
 	@ExceptionHandler(NaoEncontradoException.class)

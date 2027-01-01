@@ -19,4 +19,9 @@ public final class Logado {
 		return jwt().jwt(token -> token.subject(String.valueOf(usuarioId)));
 	}
 
+	/** O mesmo, com {@code "papel": "ADMIN"} no token. Exemplo: {@code post("/usuarios/3/depositos").with(Logado.comoAdmin(1))}. */
+	public static RequestPostProcessor comoAdmin(long usuarioId) {
+		return jwt().jwt(token -> token.subject(String.valueOf(usuarioId)).claim("papel", "ADMIN"));
+	}
+
 }

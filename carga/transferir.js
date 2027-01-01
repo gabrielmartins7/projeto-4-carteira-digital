@@ -68,6 +68,8 @@ const JSON_HEADER = { 'Content-Type': 'application/json' };
 export function setup() {
   const rodada = Date.now(); // e-mails novos a cada rodada: dá para rodar duas vezes sem reiniciar a API
   const contas = [];
+  // Só o administrador deposita. Este é criado pela CargaApplication, no banco descartável.
+  const administrador = entrar('admin-da-carga@exemplo.com');
   for (let i = 0; i <= PESSOAS; i++) { // a última é a loja
     const loja = i === PESSOAS;
     const email = `carga-${rodada}-${i}@exemplo.com`;
@@ -79,11 +81,11 @@ export function setup() {
       exec.test.abort(`O cadastro devolveu ${cadastro.status}: a API de carga está no ar em ${BASE_URL}?`);
     }
     const id = cadastro.json('id');
-    const token = http.post(`${BASE_URL}/login`, JSON.stringify({ email, senha: 'senha-de-carga' }),
-      { headers: JSON_HEADER }).json('token');
-    const headers = { ...JSON_HEADER, Authorization: `Bearer ${token}` };
+    const headers = entrar(email);
     if (!loja) {
-      http.post(`${BASE_URL}/usuarios/${id}/depositos`, JSON.stringify({ valor: SALDO_INICIAL }), { headers });
+      const deposito = http.post(`${BASE_URL}/usuarios/${id}/depositos`, JSON.stringify({ valor: SALDO_INICIAL }),
+        { headers: administrador });
+      if (deposito.status !== 200) exec.test.abort(`O depósito devolveu ${deposito.status}`);
     }
     contas.push({ id, headers });
   }
@@ -187,6 +189,16 @@ ${reprovados.length ? 'REPROVADO em: ' + reprovados.join(', ') : 'APROVADO'}
 }
 
 // ---------------------------------------------------------------------------------------------------------------- ajuda
+
+// Entra e devolve os headers, já com o token.
+function entrar(email) {
+  const resposta = http.post(`${BASE_URL}/login`, JSON.stringify({ email, senha: 'senha-de-carga' }),
+    { headers: JSON_HEADER });
+  if (resposta.status !== 200) {
+    exec.test.abort(`O login devolveu ${resposta.status}: a API de carga está no ar em ${BASE_URL}?`);
+  }
+  return { ...JSON_HEADER, Authorization: `Bearer ${resposta.json('token')}` };
+}
 
 function transferir(quem, chave, pedido) {
   return http.request(...Object.values(parametros(quem, chave, pedido)));

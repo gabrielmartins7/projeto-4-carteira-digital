@@ -1,5 +1,6 @@
 package io.github.gabrielmartins7.carteira.login;
 
+import io.github.gabrielmartins7.carteira.usuario.PapelEnum;
 import jakarta.servlet.DispatcherType;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -11,6 +12,7 @@ import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -50,6 +52,9 @@ class SegurancaConfig {
 						// A documentação. Ela conta como a API funciona, mas não abre nada: cada chamada continua conferida.
 						.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html",
 								"/swagger-ui/**").permitAll()
+						// ANTES da regra do dono, que também casa com este endereço. Depois dela, esta nunca seria lida, e a
+						// Ana continuaria depositando R$ 1 milhão na própria conta.
+						.requestMatchers(HttpMethod.POST, "/usuarios/{id}/depositos").access(soOAdministrador())
 						.requestMatchers("/usuarios/{id}/**").access(soODono())
 						// Todo o resto exige login. Um endpoint novo nasce fechado: esquecer não abre nada.
 						.anyRequest().authenticated())
@@ -84,6 +89,21 @@ class SegurancaConfig {
 		return (autenticacao, contexto) -> new AuthorizationDecision(
 				// getName() é o "sub" do token. Sem login, seria "anonymousUser", que nunca é igual a um id.
 				contexto.getVariables().get("id").equals(autenticacao.get().getName()));
+	}
+
+	/**
+	 * O token precisa dizer {@code "papel": "ADMIN"}. Exemplo, em {@code POST /usuarios/3/depositos}:
+	 * <pre>
+	 * token da loja (3, USUARIO)   403   nem na própria conta: o depósito cria dinheiro do nada
+	 * token da Ana (1, ADMIN)      200
+	 * </pre>
+	 * Dá para confiar no papel porque ele está dentro da assinatura: quem trocar USUARIO por ADMIN estraga o token.
+	 */
+	private static AuthorizationManager<RequestAuthorizationContext> soOAdministrador() {
+		return (autenticacao, contexto) -> new AuthorizationDecision(
+				// Sem login, a autenticação é de outro tipo (anônima), e o instanceof já responde "não".
+				autenticacao.get() instanceof JwtAuthenticationToken token
+						&& PapelEnum.ADMIN.name().equals(token.getToken().getClaimAsString("papel")));
 	}
 
 }

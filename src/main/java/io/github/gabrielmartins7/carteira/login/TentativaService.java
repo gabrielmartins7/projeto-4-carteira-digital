@@ -7,9 +7,9 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 
 /**
- * Barra quem testa senhas sem parar. Sem limite, um programa testa milhares de senhas por hora.
+ * Barra quem testa senhas, ou cria contas, sem parar. Sem limite, um programa faz milhares de pedidos por hora.
  *
- * <p>São duas contagens, porque são dois ataques:
+ * <p>No login são duas contagens, porque são dois ataques:
  * <pre>
  * muitas senhas, um e-mail     ana@... com 123456, senha123, ana2026...      barrado na 6ª (e-mail + endereço)
  * uma senha, muitos e-mails    123456 em ana@..., beto@..., carla@...        barrado na 101ª (só o endereço)
@@ -45,6 +45,20 @@ public class TentativaService {
 		barrarAcimaDe(tentativaProperties.porEndereco(), porEndereco(endereco));
 	}
 
+	/**
+	 * Conta um cadastro. Ele é público, então sem limite um programa:
+	 * <pre>
+	 * encheria o banco        milhares de contas falsas
+	 * ocuparia o processador  cada cadastro faz um BCrypt, lento de propósito
+	 * descobriria clientes    "e-mail já cadastrado" (409) conta quem tem conta
+	 * </pre>
+	 * Por causa do último, conta também o cadastro recusado. A contagem é separada da do login: cadastrar demais não
+	 * impede ninguém de entrar.
+	 */
+	public void registrarCadastro(String endereco) {
+		barrarAcimaDe(tentativaProperties.cadastrosPorEndereco(), cadastroPorEndereco(endereco));
+	}
+
 	/** Entrou: a contagem do e-mail zera, e a do endereço perde só esta tentativa. */
 	public void acertou(String email, String endereco) {
 		tentativaRepository.apagar(porEmail(email, endereco));
@@ -66,6 +80,11 @@ public class TentativaService {
 
 	private static String porEmail(String email, String endereco) {
 		return HashUtils.sha256(email + "|" + endereco);
+	}
+
+	/** O "cadastro|" na frente faz uma chave diferente da {@link #porEndereco}, na mesma tabela. */
+	private static String cadastroPorEndereco(String endereco) {
+		return HashUtils.sha256("cadastro|" + endereco);
 	}
 
 	private static String porEndereco(String endereco) {

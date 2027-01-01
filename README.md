@@ -39,7 +39,14 @@ A 200 pagamentos por segundo, com cliques duplos, tentativas de roubo e o banco 
 
 ## O autorizador externo
 
-Antes de mover dinheiro, a API pergunta ao [autorizador do desafio](https://util.devi.tools/api/v2/authorize), que sorteia a resposta: receber `422` com "transferência não autorizada" de vez em quando é esperado.
+Antes de mover dinheiro, a API pergunta a um autorizador, como no desafio. O padrão é um nosso, que sobe com o `compose.yaml` e responde sempre igual. A variável `CARTEIRA_AUTORIZADOR_URL` escolhe a resposta:
+
+| Endereço | Resposta | A transferência dá |
+|---|---|---|
+| `http://localhost:8099/sim` (o padrão) | autoriza | `201` |
+| `http://localhost:8099/nao` | nega | `422` |
+| `http://localhost:8099/erro` | quebra | `503` |
+| `https://util.devi.tools/api/v2/authorize` | sorteia: é o [do desafio](https://github.com/PicPay/picpay-desafio-backend) | `201` ou `422` |
 
 A pergunta é feita fora da transação, sem conta trancada nem conexão ocupada, e com limite de tempo (1 s para conectar e 2 s para responder). Se ele demora, cai ou responde algo estranho, a API devolve `503` e não transfere. Os testes usam um autorizador falso, local.
 
@@ -88,11 +95,12 @@ Limites conhecidos: com mais de uma cópia, a ordem entre eventos não é garant
 - **Fechado por padrão:** só cadastro, login, a chave pública, a documentação e `/actuator/health` são públicos.
 - **Login errado não dá pistas:** e-mail inexistente e senha errada têm a mesma resposta e levam o mesmo tempo.
 - **Limite de tentativas:** em 15 minutos, 5 por e-mail e endereço de internet, e 100 por endereço. Depois, `429` com `Retry-After`, exista ou não o e-mail. O endereço entra na conta para que ninguém tranque outra pessoa para fora errando a senha dela.
+- **Limite de cadastros:** 10 por endereço em 15 minutos, contando os recusados. Sem isso, um programa encheria o banco, ou testaria uma lista de e-mails para saber quem é cliente.
 - **Token de renovação só serve uma vez:** cada uso entrega outro. Se um já usado aparecer de novo, alguém tem uma cópia, e a sessão inteira é encerrada. O anterior ainda vale por 30 segundos, porque no celular a resposta pode se perder no caminho.
 - **Sair:** `POST /login/sair` encerra este aparelho, e `POST /login/sair-de-todos`, todos.
 - **Duas chaves:** a privada cria os tokens e nunca sai daqui. A pública fica em `GET /.well-known/jwks.json`, e com ela o serviço de notificações confere um token sem conseguir criar outro.
 - **Chave privada:** vem da variável `CARTEIRA_TOKEN_CHAVE_PRIVADA` (RSA de 2048 bits, em Base64; gere com `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0`). Sem ela, a API sorteia uma ao subir, e os tokens antigos param de valer a cada reinício.
-- **Papel:** todo cadastro nasce `USUARIO`. O `ADMIN` cuida das falhas do serviço de notificações, e não abre a conta de ninguém. A API não promove: é um `UPDATE usuario SET papel = 'ADMIN' WHERE email = '...'` no banco, e vale a partir do próximo login ou renovação.
+- **Papel:** todo cadastro nasce `USUARIO`. O `ADMIN` deposita e cuida das falhas do serviço de notificações, mas não abre a conta de ninguém. A API não promove: é um `UPDATE usuario SET papel = 'ADMIN' WHERE email = '...'` no banco, e vale a partir do próximo login ou renovação.
 
 Limites conhecidos: depois de sair, ou de perder o papel de `ADMIN`, o token de acesso já entregue ainda vale por até 15 minutos; quem ataca de muitos endereços ao mesmo tempo tem 5 tentativas em cada um; e, atrás de um proxy, é preciso ligar o `server.forward-headers-strategy`, senão todos dividem o mesmo limite.
 
@@ -114,7 +122,7 @@ Precisa do **JDK 25** no `JAVA_HOME` e do **Docker** ligado.
 ./mvnw spring-boot:run      # no Windows: .\mvnw.cmd spring-boot:run
 ```
 
-A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433. Confira em http://localhost:8080/actuator/health.
+A API fica em http://localhost:8080 e sobe sozinha o PostgreSQL, na porta 5433, e o autorizador, na 8099. Confira em http://localhost:8080/actuator/health.
 
 Ou tudo em containers, só com o Docker:
 
@@ -135,11 +143,11 @@ Com a API no ar, a documentação completa fica em http://localhost:8080/swagger
 | `POST /login/sair` | `204`, mesmo que já tenha saído; `400` |
 | `POST /login/sair-de-todos` | `204` |
 | `GET /.well-known/jwks.json` | `200` com a chave pública dos tokens |
-| `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe |
+| `POST /usuarios` | `201` com o header `Location`; `400` com a mensagem por campo; `409` se o documento ou o e-mail já existe; `429` se foram cadastros demais |
 | `GET /usuarios/{id}` | `200` com o CPF parcialmente escondido |
 | `GET /usuarios/{id}/conta` | `200` com o saldo |
 | `GET /usuarios/{id}/extrato?tamanho=20&antesDe=57` | `200` com as linhas mais novas primeiro e o `proximo`, para usar em `antesDe`; `400` |
-| `POST /usuarios/{id}/depositos` | `200` com o saldo novo; `400`; `503` |
+| `POST /usuarios/{id}/depositos` | só para o `ADMIN`: `200` com o saldo novo; `400`; `403`; `404`; `503` |
 | `POST /transfer` | `201` com o comprovante; `400` se o pedido está mal escrito ou sem `Idempotency-Key`; `422` se uma regra ou o autorizador não deixa; `503` se a conta ficou ocupada ou o autorizador não respondeu |
 
 Fora cadastrar, entrar, renovar, sair e a chave pública, todas exigem o token de acesso: sem ele, `401`; com o de outra pessoa, `403`.
@@ -162,7 +170,7 @@ O tipo `COMUM` usa CPF, e o `LOJISTA` usa CNPJ, no formato antigo ou no novo, co
 curl -i -X POST localhost:8080/usuarios -H "Content-Type: application/json" --data "@exemplos/usuario-comum.json"
 ```
 
-No PowerShell, use `curl.exe`. O depósito é uma simulação, sem dinheiro de verdade por trás: não publique esta API.
+No PowerShell, use `curl.exe`. O depósito é uma simulação, sem dinheiro de verdade por trás, e por isso só o administrador o faz. O log diz qual administrador depositou; o extrato, ainda não.
 
 ## Organização do código
 
