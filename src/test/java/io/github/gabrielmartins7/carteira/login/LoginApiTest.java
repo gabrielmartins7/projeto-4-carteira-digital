@@ -141,7 +141,7 @@ class LoginApiTest {
 				get("/usuarios/" + beto + "/extrato"), deposito(beto), transferencia(beto, ana),
 				get("/usuarios/999999"))) { // o que não existe responde igual ao que existe
 			mockMvc.perform(com(token, pedido)).andExpect(status().isForbidden())
-					.andExpect(jsonPath("$.detail").value("Você só pode usar a sua própria conta"));
+					.andExpect(jsonPath("$.detail").value("Você não tem permissão para isto"));
 		}
 		assertThat(contasDeTeste.saldo(beto)).isEqualByComparingTo("100");
 	}
@@ -197,6 +197,35 @@ class LoginApiTest {
 				.contains("\"papel\":\"ADMIN\"");
 		mockMvc.perform(com(token, get("/usuarios/" + ana))).andExpect(status().isOk());
 		mockMvc.perform(com(token, get("/usuarios/" + beto))).andExpect(status().isForbidden());
+	}
+
+	/** Cenário: Ana tenta criar dinheiro para si mesma. Esperado: 403, e o saldo continua R$ 100. */
+	@Test
+	void quemNaoEAdminNaoDepositaNemNaPropriaConta() throws Exception {
+		mockMvc.perform(com(tokenDaAna(), deposito(ana))).andExpect(status().isForbidden());
+		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("100");
+	}
+
+	/** Cenário: Ana é promovida e deposita R$ 10 para o Beto. Esperado: 200, e o log diz quem depositou. */
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void oAdminDepositaEmQualquerConta(CapturedOutput log) throws Exception {
+		jdbcTemplate.update("UPDATE usuario SET papel = 'ADMIN' WHERE id = ?", ana);
+		mockMvc.perform(com(tokenDaAna(), deposito(beto))).andExpect(status().isOk());
+		assertThat(contasDeTeste.saldo(beto)).isEqualByComparingTo("110");
+		assertThat(log.getAll()).contains("Depósito na conta do usuário " + beto + ", pelo administrador " + ana);
+	}
+
+	/** Cenário: Ana troca USUARIO por ADMIN dentro do próprio token. Esperado: 401, porque a assinatura não bate mais. */
+	@Test
+	void ninguemViraAdminMexendoNoToken() throws Exception {
+		String[] partes = tokenDaAna().split("\\.");
+		String conteudo = new String(Base64.getUrlDecoder().decode(partes[1]), StandardCharsets.UTF_8);
+		String trocado = conteudo.replace("USUARIO", "ADMIN");
+		assertThat(trocado).isNotEqualTo(conteudo);
+		mockMvc.perform(com(partes[0] + "." + base64(trocado) + "." + partes[2], deposito(ana)))
+				.andExpect(status().isUnauthorized());
+		assertThat(contasDeTeste.saldo(ana)).isEqualByComparingTo("100");
 	}
 
 	/** Cenário: o cadastro pede "papel": "ADMIN". Esperado: a API ignora, e a pessoa nasce USUARIO. */

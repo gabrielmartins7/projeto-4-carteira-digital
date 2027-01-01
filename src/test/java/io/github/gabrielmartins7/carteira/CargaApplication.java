@@ -9,6 +9,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
  * Sobe a API para o teste de carga: o código de verdade, um PostgreSQL descartável e serviços externos falsos.
@@ -25,7 +27,21 @@ public class CargaApplication {
 		// Não ligar o banco do compose.yaml: a carga não pode sujar o seu.
 		System.setProperty("spring.docker.compose.enabled", "false");
 		SpringApplication.from(CarteiraApplication::main)
-				.with(TestcontainersConfiguration.class, ServicosImperfeitos.class).run(args);
+				.with(TestcontainersConfiguration.class, AdministradorDaCarga.class, ServicosImperfeitos.class).run(args);
+	}
+
+	/** Só o administrador deposita, e a API não promove ninguém. Este nasce direto no banco descartável, para o k6 usar. */
+	@TestConfiguration(proxyBeanMethods = false)
+	static class AdministradorDaCarga {
+
+		@Bean
+		ApplicationRunner criarAdministrador(JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder) {
+			return argumentos -> jdbcTemplate.update("""
+					INSERT INTO usuario (nome, tipo, documento, email, senha_hash, papel, criado_em)
+					VALUES ('Administrador', 'COMUM', '52998224725', 'admin-da-carga@exemplo.com', ?, 'ADMIN', now())""",
+					passwordEncoder.encode("senha-de-carga"));
+		}
+
 	}
 
 	/** Nos testes, os falsos respondem na hora e sempre bem. Aqui eles se comportam como na vida real. */

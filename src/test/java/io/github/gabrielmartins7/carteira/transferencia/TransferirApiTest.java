@@ -113,7 +113,7 @@ class TransferirApiTest {
 	}
 
 	private ResultActions depositar(String valor, long usuario) throws Exception {
-		return mockMvc.perform(post("/usuarios/" + usuario + "/depositos").with(Logado.como(usuario))
+		return mockMvc.perform(post("/usuarios/" + usuario + "/depositos").with(Logado.comoAdmin(1))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"valor\": " + valor + " }"));
 	}

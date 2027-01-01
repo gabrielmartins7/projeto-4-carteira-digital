@@ -2,13 +2,13 @@ package io.github.gabrielmartins7.carteira.login;
 
 import java.time.Duration;
 
-/** Tentaram entrar vezes demais. Vira 429. */
+/** Tentaram entrar, ou se cadastrar, vezes demais. Vira 429. */
 public class MuitasTentativasException extends RuntimeException {
 
 	private final Duration espera;
 
 	MuitasTentativasException(Duration espera) {
-		super("Muitas tentativas de login");
+		super("Muitas tentativas");
 		this.espera = espera;
 	}
 
