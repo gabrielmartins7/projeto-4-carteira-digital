@@ -130,7 +130,7 @@ Ou tudo em containers, só com o Docker:
 docker compose --profile completo up --build
 ```
 
-A cada PR, a esteira roda os testes, a prova do dinheiro com k6 e confere a imagem Docker.
+A cada PR, a esteira roda os testes, a prova do dinheiro com k6, confere a imagem Docker e procura nela falhas de segurança conhecidas. Depois do merge, publica a imagem em `ghcr.io/gabrielmartins7/carteira-api`, com o commit como etiqueta.
 
 ## API
 

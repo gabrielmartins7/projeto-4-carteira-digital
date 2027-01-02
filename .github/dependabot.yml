@@ -1,0 +1,23 @@
+# O Dependabot é um robô do GitHub. Toda semana ele procura versões novas do que usamos e abre um PR com cada troca.
+# A esteira testa o PR, e VOCÊ decide se entra. Ele é o par da busca de falhas: uma acusa, o outro traz a versão nova.
+version: 2
+updates:
+  # Os códigos compridos do ci.yml. Ele troca o código e o comentário com a versão.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] } # tudo num PR só
+
+  # As bibliotecas do pom.xml.
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      # As pequenas juntas. As grandes (Spring Boot 4 para 5) vêm cada uma no seu PR, porque podem quebrar algo.
+      pequenas: { update-types: [minor, patch] }
+
+  # As imagens do Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
