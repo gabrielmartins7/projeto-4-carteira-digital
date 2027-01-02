@@ -7,7 +7,7 @@ FROM scratch AS bibliotecas
 
 # ---------------------------------------------------------------- Estágio 1: compila
 # A mesma versão do .mvn/wrapper: outra versão procura arquivos diferentes e voltaria a baixar da internet.
-FROM maven:3.10.2-eclipse-temurin-25 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
