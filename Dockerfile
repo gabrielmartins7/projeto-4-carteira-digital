@@ -29,11 +29,26 @@ RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destina
 
 # ---------------------------------------------------------------- Estágio 2: roda
 # jre = só o necessário para rodar Java, sem compilador.
-FROM eclipse-temurin:25-jre
-WORKDIR /app
+# alpine = um Linux mínimo. Menos programas = menos falhas possíveis. Comparação de 02/01/2027, falhas graves com correção:
+#   25-jre (Ubuntu)                11, cinco delas num programa que a carteira nem usa
+#   25-jre-alpine                  15, mas todas em pacotes, e a linha do "apk upgrade" abaixo corrige
+FROM eclipse-temurin:25-jre-alpine
 
-# Usuário comum: se alguém invadir a API, não vira administrador do container.
-RUN useradd --system --uid 1001 app
+# Etiquetas: dados sobre a imagem, que não mudam como ela roda. A "source" liga a imagem a este repositório no GitHub.
+# A esteira acrescenta mais uma, "revision", com o commit exato de onde ela saiu.
+LABEL org.opencontainers.image.title="carteira-api" \
+      org.opencontainers.image.description="API da carteira digital (projeto de estudo, com dados fictícios)" \
+      org.opencontainers.image.source="https://github.com/gabrielmartins7/projeto-4-carteira-digital"
+
+# 1) Atualiza os pacotes: a imagem base sai de tempos em tempos, e as correções saem todo dia.
+#    O Docker guarda o resultado desta linha. Na sua máquina, para buscar correções novas: docker build --no-cache .
+#    Na esteira não precisa: a máquina é nova a cada vez.
+# 2) Usuário comum: se alguém invadir a API, não vira administrador do container.
+#    -S = de sistema, sem senha. -u 1001 = o número dele. -G app = o grupo.
+RUN apk upgrade --no-cache \
+    && addgroup -S app \
+    && adduser -S -u 1001 -G app app
+WORKDIR /app
 USER app
 
 # Do que menos muda para o que mais muda. Quando uma camada muda, as de baixo são refeitas.

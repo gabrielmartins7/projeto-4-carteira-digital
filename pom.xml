@@ -132,6 +132,24 @@
 		</dependency>
 	</dependencies>
 
+	<!-- Só fixa a VERSÃO de bibliotecas que outra traz junto; não acrescenta nenhuma. Estas duas vêm com o cliente do Kafka,
+	     e a busca de vulnerabilidades da esteira achou falhas graves nas versões que ele pede.
+	     Quando o Spring Boot já trouxer versões iguais ou maiores, apague este bloco: ele passaria a segurar a versão velha. -->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>1.11.4</version>
+			</dependency>
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>1.1.10.9</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<build>
 		<plugins>
 			<plugin>
